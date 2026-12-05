@@ -141,4 +141,38 @@ docker stats                  # live resource usage
 |---|---|
 | TBD | Data, observability and ML (Sentinel, Oracle) |
 | TBD | LLM agents (Investigator, Planner, ops-mcp, verifier) |
-| TBD | Repo, CI, guardrail, actuator, API and UI |
+| Mohammed Amine BELLAR | Repo, CI, contracts, guardrail, actuator, API and UI |
+
+## Contributions
+
+### Mohammed Amine BELLAR (Repo, quality and security)
+
+**Development environment**
+- Set up Ubuntu on WSL2 with Docker Engine and Docker Compose, `uv`, Python 3.12 and Git.
+- Configured WSL resources (`.wslconfig`) to run the observability stack and the test environment.
+- Set up GitHub CLI authentication for the team workflow.
+
+**Repository and quality**
+- Created the project structure under `src/opssentinel/` (one package per agent/component), plus `config/`, `deploy/`, `tests/` and `docs/`.
+- Added dependency management with `uv` (pinned versions via `pyproject.toml` and `uv.lock`).
+- Added `.gitignore` and `.env.example` so that no secret is ever committed.
+- Set up the CI pipeline with GitHub Actions (`ruff` lint and `pytest` on every push and pull request).
+- Added a smoke test and fixed the lint issues reported by Ruff.
+- Wrote the README with setup instructions, project structure and team workflow (branches, pull requests, commit conventions).
+
+**Data contracts** (`src/opssentinel/contracts/`)
+- Defined the Pydantic contracts exchanged between agents: `Incident`, `RiskAlert`, `Evidence`, `Diagnosis`, `VerificationResult`, `ActionProposal`, `ActionResult`.
+- Contracts are immutable, reject unknown fields and require evidence for every claim and every proposed action.
+- Added automated tests (`tests/test_contracts.py`), including a JSON round-trip test.
+
+**Guardrail and allowed actions** (`src/opssentinel/guardrail/`, `config/allowed_actions.yaml`)
+- Defined the list of allowed actions in a YAML configuration file, with allowed targets, typed and bounded parameters, a rate limit per hour and a command template.
+- Implemented the guardrail that rejects any action not in the list, any unsafe target or parameter (shell injection), any out-of-range value and any request above the hourly limit.
+- Implemented the dry-run: the exact command that would be executed is produced as an argument list, never as a shell string.
+- Added automated tests (`tests/test_guardrail.py`).
+
+**Next**
+- Actuator (the only component allowed to execute approved actions) and recovery check.
+- FastAPI backend with approve/reject endpoints and the web interface.
+- Incident report generation (BF-11).
+- Evaluation of the human-validation and execution loop.
