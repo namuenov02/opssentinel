@@ -44,6 +44,7 @@ Copy `.env.example` to `.env` and fill it in. **Never commit `.env`**, it is in 
 | `LLM_PROVIDER` | `groq` or `ollama` |
 | `LLM_MODEL` | Model name (e.g. `openai/gpt-oss-20b` on Groq, `qwen3` on Ollama) |
 | `OLLAMA_BASE_URL` | `http://localhost:11434/v1` |
+| `ACTUATOR_DRY_RUN` | `true` (default): commands are only simulated. Set to `false` to really execute approved actions, on a test stack only |
 
 ## Project structure
 
@@ -63,7 +64,7 @@ src/opssentinel/
 config/           Configuration files (allowed actions, runbooks, data sources)
 deploy/           Docker Compose files (observability stack, test environment)
 tests/            Automated tests
-docs/             Documentation
+docs/             Documentatio
 ```
 
 ## Team workflow
@@ -117,6 +118,26 @@ docker compose ps
 
 Stop everything with `docker compose down`.
 
+## Running the API
+
+```bash
+uv run uvicorn opssentinel.api.app:app --reload
+```
+
+Open http://127.0.0.1:8000/docs for the interactive page (submit, approve and reject proposals).
+
+| Endpoint | Description |
+|---|---|
+| `GET /health` | Health check |
+| `POST /proposals` | Submit an `ActionProposal`; the guardrail returns it as `pending` (with its dry-run command) or `blocked` |
+| `GET /proposals` | List proposals (`?status=pending`) |
+| `GET /proposals/{id}` | One proposal with its guardrail result |
+| `POST /proposals/{id}/approve` | Human approval (the guardrail is checked again) |
+| `POST /proposals/{id}/reject` | Human rejection with a reason |
+| `GET /audit` | Log of every submission, block, approval and rejection |
+
+The API is local only (no authentication yet): keep it on `127.0.0.1`.
+
 ## Useful commands
 
 ```bash
@@ -157,22 +178,34 @@ docker stats                  # live resource usage
 - Added dependency management with `uv` (pinned versions via `pyproject.toml` and `uv.lock`).
 - Added `.gitignore` and `.env.example` so that no secret is ever committed.
 - Set up the CI pipeline with GitHub Actions (`ruff` lint and `pytest` on every push and pull request).
-- Added a smoke test and fixed the lint issues reported by Ruff.
 - Wrote the README with setup instructions, project structure and team workflow (branches, pull requests, commit conventions).
 
 **Data contracts** (`src/opssentinel/contracts/`)
 - Defined the Pydantic contracts exchanged between agents: `Incident`, `RiskAlert`, `Evidence`, `Diagnosis`, `VerificationResult`, `ActionProposal`, `ActionResult`.
 - Contracts are immutable, reject unknown fields and require evidence for every claim and every proposed action.
-- Added automated tests (`tests/test_contracts.py`), including a JSON round-trip test.
+- Automated tests in `tests/test_contracts.py`.
 
 **Guardrail and allowed actions** (`src/opssentinel/guardrail/`, `config/allowed_actions.yaml`)
-- Defined the list of allowed actions in a YAML configuration file, with allowed targets, typed and bounded parameters, a rate limit per hour and a command template.
-- Implemented the guardrail that rejects any action not in the list, any unsafe target or parameter (shell injection), any out-of-range value and any request above the hourly limit.
-- Implemented the dry-run: the exact command that would be executed is produced as an argument list, never as a shell string.
-- Added automated tests (`tests/test_guardrail.py`).
+- Allowed actions defined in a YAML file: allowed targets, typed and bounded parameters, hourly rate limit, command template.
+- The guardrail rejects any action not in the list, unsafe targets or parameters (shell injection), out-of-range values and requests above the hourly limit.
+- Dry-run: the exact command that would run is produced as an argument list, never as a shell string.
+- Automated tests in `tests/test_guardrail.py`.
+
+**Approval API** (`src/opssentinel/api/`)
+- FastAPI backend to submit, list, approve and reject action proposals (BF-09).
+- Each submission goes through the guardrail; approval re-checks it so a stale proposal can't slip through.
+- Audit log of every submission, block, approval and rejection (traceability).
+- Automated tests in `tests/test_api.py`.
+
+**Actuator** (`src/opssentinel/actuator/`)
+- The only component allowed to execute commands (BF-10): it re-runs the guardrail before every execution and counts every attempt against the hourly limit.
+- Dry-run by default (`ACTUATOR_DRY_RUN=true`); commands run with `shell=False`, with a timeout and truncated output.
+- Produces the `ActionResult` and runs a pluggable recovery check, whose failure never hides the action result.
+- Automated tests in `tests/test_actuator.py`.
 
 **Next**
-- Actuator (the only component allowed to execute approved actions) and recovery check.
-- FastAPI backend with approve/reject endpoints and the web interface.
+- Connect the API and the actuator (`/proposals/{id}/execute`, only for approved proposals).
+- Web interface for incidents, alerts, diagnoses and proposals (BF-12).
 - Incident report generation (BF-11).
+- Recovery check based on Prometheus metrics.
 - Evaluation of the human-validation and execution loop.
