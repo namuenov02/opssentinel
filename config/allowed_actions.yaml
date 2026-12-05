@@ -1,0 +1,17 @@
+# Actions OpsSentinel is allowed to propose.
+# Anything not listed here is rejected by the guardrail.
+# Placeholders: {target} and {<param_name>} are replaced after validation.
+actions:
+  restart_service:
+    description: Restart one container
+    allowed_targets: ["*"]
+    params:
+      timeout_seconds: {type: int, min: 1, max: 60, default: 10}
+    max_per_hour: 2
+    command: ["docker", "restart", "--time", "{timeout_seconds}", "{target}"]
+
+  prune_unused_images:
+    description: Remove unused Docker images to free disk space
+    allowed_targets: ["host"]
+    max_per_hour: 1
+    command: ["docker", "image", "prune", "-f"]
