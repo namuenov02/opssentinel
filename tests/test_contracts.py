@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 from pydantic import ValidationError
@@ -108,8 +108,10 @@ def test_action_result_ok():
     res = ActionResult(
         proposal_id="act-1",
         approved_by="oncall@example.com",
-        approved_at=datetime.now(timezone.utc),
+        approved_at=datetime.now(UTC),
         success=True,
         recovery=RecoveryCheck(recovered=True, detail="p95 back to normal"),
     )
     assert res.success
+
+    

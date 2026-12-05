@@ -8,19 +8,18 @@ Rules:
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any, Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
+def utcnow() -> datetime:
+    return datetime.now(UTC)
+
 def new_id(prefix: str) -> str:
     return f"{prefix}-{uuid4().hex[:8]}"
-
-
-def utcnow() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 class Contract(BaseModel):
