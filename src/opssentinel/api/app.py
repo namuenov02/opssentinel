@@ -1,0 +1,127 @@
+import os
+from datetime import UTC, datetime
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
+
+from opssentinel.contracts import ActionProposal
+from opssentinel.guardrail import Guardrail, load_allowed_actions
+
+from .store import AuditEvent, ProposalRecord, ProposalStore, Status
+
+DEFAULT_CONFIG = (
+    Path(__file__).resolve().parents[3] / "config" / "allowed_actions.yaml"
+)
+
+
+class ApproveRequest(BaseModel):
+    approved_by: str = Field(min_length=1)
+
+
+class RejectRequest(BaseModel):
+    rejected_by: str = Field(min_length=1)
+    reason: str = ""
+
+
+def create_app(
+    guardrail: Guardrail | None = None,
+    store: ProposalStore | None = None,
+) -> FastAPI:
+    if guardrail is None:
+        path = os.environ.get("ALLOWED_ACTIONS_PATH", str(DEFAULT_CONFIG))
+        guardrail = Guardrail(load_allowed_actions(path))
+    store = store or ProposalStore()
+
+    app = FastAPI(title="OpsSentinel API", version="0.1.0")
+
+    def get_or_404(proposal_id: str) -> ProposalRecord:
+        record = store.get(proposal_id)
+        if record is None:
+            raise HTTPException(status_code=404, detail="proposal not found")
+        return record
+
+    @app.get("/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.post("/proposals", response_model=ProposalRecord, status_code=201)
+    def submit_proposal(proposal: ActionProposal) -> ProposalRecord:
+        if store.get(proposal.id) is not None:
+            raise HTTPException(status_code=409, detail="proposal already exists")
+        decision = guardrail.check(proposal)
+        if decision.allowed:
+            record = ProposalRecord(
+                proposal=proposal,
+                status="pending",
+                dry_run_command=decision.dry_run_command,
+            )
+            store.log("submitted", proposal.id)
+        else:
+            record = ProposalRecord(
+                proposal=proposal,
+                status="blocked",
+                guardrail_reasons=decision.reasons,
+            )
+            store.log("blocked", proposal.id, detail="; ".join(decision.reasons))
+        store.add(record)
+        return record
+
+    @app.get("/proposals", response_model=list[ProposalRecord])
+    def list_proposals(status: Status | None = None) -> list[ProposalRecord]:
+        return store.list_records(status)
+
+    @app.get("/proposals/{proposal_id}", response_model=ProposalRecord)
+    def get_proposal(proposal_id: str) -> ProposalRecord:
+        return get_or_404(proposal_id)
+
+    @app.post("/proposals/{proposal_id}/approve", response_model=ProposalRecord)
+    def approve(proposal_id: str, body: ApproveRequest) -> ProposalRecord:
+        record = get_or_404(proposal_id)
+        if record.status != "pending":
+            raise HTTPException(
+                status_code=409,
+                detail=f"proposal is '{record.status}', not pending",
+            )
+        # Re-check at approval time: the rules may have changed since submission.
+        decision = guardrail.check(record.proposal)
+        if not decision.allowed:
+            record.status = "blocked"
+            record.guardrail_reasons = decision.reasons
+            store.log(
+                "blocked_at_approval",
+                proposal_id,
+                actor=body.approved_by,
+                detail="; ".join(decision.reasons),
+            )
+            raise HTTPException(status_code=409, detail=decision.reasons)
+        record.status = "approved"
+        record.dry_run_command = decision.dry_run_command
+        record.decided_by = body.approved_by
+        record.decided_at = datetime.now(UTC)
+        store.log("approved", proposal_id, actor=body.approved_by)
+        return record
+
+    @app.post("/proposals/{proposal_id}/reject", response_model=ProposalRecord)
+    def reject(proposal_id: str, body: RejectRequest) -> ProposalRecord:
+        record = get_or_404(proposal_id)
+        if record.status != "pending":
+            raise HTTPException(
+                status_code=409,
+                detail=f"proposal is '{record.status}', not pending",
+            )
+        record.status = "rejected"
+        record.decided_by = body.rejected_by
+        record.decided_at = datetime.now(UTC)
+        record.decision_reason = body.reason
+        store.log("rejected", proposal_id, actor=body.rejected_by, detail=body.reason)
+        return record
+
+    @app.get("/audit", response_model=list[AuditEvent])
+    def audit() -> list[AuditEvent]:
+        return store.audit()
+
+    return app
+
+
+app = create_app()
