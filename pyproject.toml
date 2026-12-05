@@ -1,0 +1,43 @@
+[project]
+name = "opssentinel"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "aminebellar", email = "bellar1204@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "drain3>=0.9.11",
+    "fastapi>=0.165.2",
+    "groq>=1.7.0",
+    "httpx>=0.29.0",
+    "langchain-core>=1.9.1",
+    "langgraph>=1.2.25",
+    "lightgbm>=4.7.0",
+    "mcp>=2.3.0",
+    "networkx>=3.7",
+    "numpy>=2.5.5",
+    "openai>=3.65.0",
+    "pandas>=3.1.2",
+    "pydantic>=2.14.4",
+    "python-dotenv>=1.2.4",
+    "pyyaml>=6.0.4",
+    "scikit-learn>=1.9.1",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[project.scripts]
+opssentinel = "opssentinel:main"
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "locust>=2.48.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+]
