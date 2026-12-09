@@ -135,6 +135,7 @@ Open http://127.0.0.1:8000/docs for the interactive page (submit, approve and re
 | `POST /proposals/{id}/approve` | Human approval (the guardrail is checked again) |
 | `POST /proposals/{id}/reject` | Human rejection with a reason |
 | `GET /audit` | Log of every submission, block, approval and rejection |
+| `POST /proposals/{id}/execute` | Run an approved proposal through the actuator (dry-run unless `ACTUATOR_DRY_RUN=false`); stores the `ActionResult` |
 
 The API is local only (no authentication yet): keep it on `127.0.0.1`.
 
@@ -196,6 +197,7 @@ docker stats                  # live resource usage
 - Each submission goes through the guardrail; approval re-checks it so a stale proposal can't slip through.
 - Audit log of every submission, block, approval and rejection (traceability).
 - Automated tests in `tests/test_api.py`.
+- `POST /proposals/{id}/execute` runs only approved proposals, once, and stores the `ActionResult` (statuses `executed` / `failed`).
 
 **Actuator** (`src/opssentinel/actuator/`)
 - The only component allowed to execute commands (BF-10): it re-runs the guardrail before every execution and counts every attempt against the hourly limit.
@@ -204,7 +206,6 @@ docker stats                  # live resource usage
 - Automated tests in `tests/test_actuator.py`.
 
 **Next**
-- Connect the API and the actuator (`/proposals/{id}/execute`, only for approved proposals).
 - Web interface for incidents, alerts, diagnoses and proposals (BF-12).
 - Incident report generation (BF-11).
 - Recovery check based on Prometheus metrics.
