@@ -1,10 +1,12 @@
 import os
+import threading
 from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from opssentinel.actuator import Actuator, build_runner
 from opssentinel.contracts import ActionProposal
 from opssentinel.guardrail import Guardrail, load_allowed_actions
 
@@ -27,13 +29,18 @@ class RejectRequest(BaseModel):
 def create_app(
     guardrail: Guardrail | None = None,
     store: ProposalStore | None = None,
+    actuator: Actuator | None = None,
 ) -> FastAPI:
     if guardrail is None:
         path = os.environ.get("ALLOWED_ACTIONS_PATH", str(DEFAULT_CONFIG))
         guardrail = Guardrail(load_allowed_actions(path))
     store = store or ProposalStore()
+    # The actuator shares the guardrail so the hourly limits are counted once.
+    # build_runner() is dry-run unless ACTUATOR_DRY_RUN=false.
+    actuator = actuator or Actuator(guardrail, build_runner())
+    execute_lock = threading.Lock()
 
-    app = FastAPI(title="OpsSentinel API", version="0.1.0")
+    app = FastAPI(title="OpsSentinel API", version="0.2.0")
 
     def get_or_404(proposal_id: str) -> ProposalRecord:
         record = store.get(proposal_id)
@@ -115,6 +122,31 @@ def create_app(
         record.decided_at = datetime.now(UTC)
         record.decision_reason = body.reason
         store.log("rejected", proposal_id, actor=body.rejected_by, detail=body.reason)
+        return record
+
+    @app.post("/proposals/{proposal_id}/execute", response_model=ProposalRecord)
+    def execute(proposal_id: str) -> ProposalRecord:
+        record = get_or_404(proposal_id)
+        # The lock stops a double click from running the same action twice.
+        with execute_lock:
+            if record.status != "approved":
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"proposal is '{record.status}', not approved",
+                )
+            if record.decided_by is None or record.decided_at is None:
+                raise HTTPException(status_code=409, detail="approval data is missing")
+            result = actuator.execute(
+                record.proposal, record.decided_by, record.decided_at
+            )
+            record.result = result
+            record.status = "executed" if result.success else "failed"
+        store.log(
+            record.status,
+            proposal_id,
+            actor=record.decided_by,
+            detail=result.output[:200],
+        )
         return record
 
     @app.get("/audit", response_model=list[AuditEvent])
