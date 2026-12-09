@@ -3,9 +3,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from opssentinel.contracts import ActionProposal
+from opssentinel.contracts import ActionProposal, ActionResult
 
-Status = Literal["pending", "approved", "rejected", "blocked"]
+Status = Literal["pending", "approved", "rejected", "blocked", "executed", "failed"]
 
 
 class ProposalRecord(BaseModel):
@@ -16,6 +16,7 @@ class ProposalRecord(BaseModel):
     decided_by: str | None = None
     decided_at: datetime | None = None
     decision_reason: str | None = None
+    result: ActionResult | None = None
 
 
 class AuditEvent(BaseModel):
