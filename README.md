@@ -123,8 +123,8 @@ Stop everything with `docker compose down`.
 ```bash
 uv run uvicorn opssentinel.api.app:app --reload
 ```
-
 Open http://127.0.0.1:8000/docs for the interactive page (submit, approve and reject proposals).
+Load demo data with `uv run python scripts/seed_demo.py`, then open http://127.0.0.1:8000.
 
 | Endpoint | Description |
 |---|---|
@@ -136,6 +136,11 @@ Open http://127.0.0.1:8000/docs for the interactive page (submit, approve and re
 | `POST /proposals/{id}/reject` | Human rejection with a reason |
 | `GET /audit` | Log of every submission, block, approval and rejection |
 | `POST /proposals/{id}/execute` | Run an approved proposal through the actuator (dry-run unless `ACTUATOR_DRY_RUN=false`); stores the `ActionResult` |
+| `GET /` or `/ui` | Web interface (proposals, incidents, alerts, diagnoses, audit) |
+| `POST /incidents`, `GET /incidents` | Incidents produced by Sentinel |
+| `POST /alerts`, `GET /alerts` | Risk alerts produced by Oracle |
+| `POST /evidence`, `GET /evidence/{id}` | Evidence collected by ops-mcp |
+| `POST /diagnoses`, `GET /diagnoses` | Diagnoses produced by the Investigator (cited evidence must exist) |
 
 The API is local only (no authentication yet): keep it on `127.0.0.1`.
 
@@ -198,6 +203,8 @@ docker stats                  # live resource usage
 - Audit log of every submission, block, approval and rejection (traceability).
 - Automated tests in `tests/test_api.py`.
 - `POST /proposals/{id}/execute` runs only approved proposals, once, and stores the `ActionResult` (statuses `executed` / `failed`).
+- Web interface (BF-12): one page with tabs for proposals, incidents, alerts, diagnoses (with expandable evidence) and the audit log, with approve / reject / execute buttons.
+- Endpoints for the other agents to push incidents, alerts, evidence and diagnoses; a diagnosis is refused if it cites evidence that doesn't exist.
 
 **Actuator** (`src/opssentinel/actuator/`)
 - The only component allowed to execute commands (BF-10): it re-runs the guardrail before every execution and counts every attempt against the hourly limit.
@@ -206,7 +213,6 @@ docker stats                  # live resource usage
 - Automated tests in `tests/test_actuator.py`.
 
 **Next**
-- Web interface for incidents, alerts, diagnoses and proposals (BF-12).
 - Incident report generation (BF-11).
 - Recovery check based on Prometheus metrics.
 - Evaluation of the human-validation and execution loop.
