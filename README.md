@@ -141,6 +141,7 @@ Load demo data with `uv run python scripts/seed_demo.py`, then open http://127.0
 | `POST /alerts`, `GET /alerts` | Risk alerts produced by Oracle |
 | `POST /evidence`, `GET /evidence/{id}` | Evidence collected by ops-mcp |
 | `POST /diagnoses`, `GET /diagnoses` | Diagnoses produced by the Investigator (cited evidence must exist) |
+| `GET /incidents/{id}/report` | Incident report in Markdown (summary, timeline, diagnosis, evidence, actions), built only from recorded data |
 
 The API is local only (no authentication yet): keep it on `127.0.0.1`.
 
@@ -205,6 +206,7 @@ docker stats                  # live resource usage
 - `POST /proposals/{id}/execute` runs only approved proposals, once, and stores the `ActionResult` (statuses `executed` / `failed`).
 - Web interface (BF-12): one page with tabs for proposals, incidents, alerts, diagnoses (with expandable evidence) and the audit log, with approve / reject / execute buttons.
 - Endpoints for the other agents to push incidents, alerts, evidence and diagnoses; a diagnosis is refused if it cites evidence that doesn't exist.
+- Incident report (BF-11): `GET /incidents/{id}/report` builds a Markdown report (timeline, diagnosis with its evidence, actions, approval and recovery result) by code from recorded data only, with escaped untrusted text; viewable and downloadable from the Incidents tab.
 
 **Actuator** (`src/opssentinel/actuator/`)
 - The only component allowed to execute commands (BF-10): it re-runs the guardrail before every execution and counts every attempt against the hourly limit.
