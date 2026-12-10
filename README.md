@@ -215,6 +215,5 @@ docker stats                  # live resource usage
 - Automated tests in `tests/test_actuator.py`.
 
 **Next**
-- Incident report generation (BF-11).
 - Recovery check based on Prometheus metrics.
 - Evaluation of the human-validation and execution loop.
