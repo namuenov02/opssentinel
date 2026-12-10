@@ -21,6 +21,7 @@ DEFAULT_CONFIG = (
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 UI_CSP = "default-src 'self'; base-uri 'none'; frame-ancestors 'none'"
 
+
 class ApproveRequest(BaseModel):
     approved_by: str = Field(min_length=1)
 
