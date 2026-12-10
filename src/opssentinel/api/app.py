@@ -4,18 +4,22 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from opssentinel.actuator import Actuator, build_runner
 from opssentinel.contracts import ActionProposal
 from opssentinel.guardrail import Guardrail, load_allowed_actions
 
+from .observations import ObservationStore, create_observations_router
 from .store import AuditEvent, ProposalRecord, ProposalStore, Status
 
 DEFAULT_CONFIG = (
     Path(__file__).resolve().parents[3] / "config" / "allowed_actions.yaml"
 )
-
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+UI_CSP = "default-src 'self'; base-uri 'none'; frame-ancestors 'none'"
 
 class ApproveRequest(BaseModel):
     approved_by: str = Field(min_length=1)
@@ -30,6 +34,7 @@ def create_app(
     guardrail: Guardrail | None = None,
     store: ProposalStore | None = None,
     actuator: Actuator | None = None,
+    observations: ObservationStore | None = None,
 ) -> FastAPI:
     if guardrail is None:
         path = os.environ.get("ALLOWED_ACTIONS_PATH", str(DEFAULT_CONFIG))
@@ -39,6 +44,7 @@ def create_app(
     # build_runner() is dry-run unless ACTUATOR_DRY_RUN=false.
     actuator = actuator or Actuator(guardrail, build_runner())
     execute_lock = threading.Lock()
+    observations = observations or ObservationStore()
 
     app = FastAPI(title="OpsSentinel API", version="0.2.0")
 
@@ -153,6 +159,19 @@ def create_app(
     def audit() -> list[AuditEvent]:
         return store.audit()
 
+    app.include_router(create_observations_router(observations))
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+    @app.get("/", include_in_schema=False)
+    def root() -> RedirectResponse:
+        return RedirectResponse("/ui")
+
+    @app.get("/ui", include_in_schema=False)
+    def ui() -> FileResponse:
+        return FileResponse(
+            STATIC_DIR / "index.html",
+            headers={"Content-Security-Policy": UI_CSP},
+        )
     return app
 
 
