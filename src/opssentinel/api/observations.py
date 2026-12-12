@@ -2,16 +2,18 @@ from fastapi import APIRouter, HTTPException
 
 from opssentinel.contracts import Diagnosis, Evidence, Incident, RiskAlert
 
+from .db import Database, ModelMap
+
 
 class ObservationStore:
-    """In-memory store for what the agents produce."""
+    """SQLite-backed store for what the agents produce."""
 
-    def __init__(self) -> None:
-        self.incidents: dict[str, Incident] = {}
-        self.alerts: dict[str, RiskAlert] = {}
-        self.evidence: dict[str, Evidence] = {}
-        self.diagnoses: dict[str, Diagnosis] = {}  # keyed by incident_id
-
+    def __init__(self, db: Database | None = None) -> None:
+        db = db or Database()
+        self.incidents = ModelMap(db, "incident", Incident)
+        self.alerts = ModelMap(db, "alert", RiskAlert)
+        self.evidence = ModelMap(db, "evidence", Evidence)
+        self.diagnoses = ModelMap(db, "diagnosis", Diagnosis)  # keyed by incident_id
 
 def create_observations_router(store: ObservationStore) -> APIRouter:
     router = APIRouter()

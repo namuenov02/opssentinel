@@ -13,7 +13,9 @@ FROM python:3.12-slim
 # Docker CLI only (static binary): the actuator calls `docker restart ...`
 COPY --from=docker:27-cli /usr/local/bin/docker /usr/local/bin/docker
 
-RUN useradd --create-home --uid 10001 app
+RUN useradd --create-home --uid 10001 app \
+ && mkdir /data \
+ && chown app:app /data
 WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
 COPY src ./src
@@ -22,7 +24,8 @@ COPY config ./config
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONPATH=/app/src \
     PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1
+    PYTHONDONTWRITEBYTECODE=1 \
+    OPSSENTINEL_DB=/data/opssentinel.db
 
 USER app
 EXPOSE 8000
