@@ -45,6 +45,7 @@ Copy `.env.example` to `.env` and fill it in. **Never commit `.env`**, it is in 
 | `LLM_MODEL` | Model name (e.g. `openai/gpt-oss-20b` on Groq, `qwen3` on Ollama) |
 | `OLLAMA_BASE_URL` | `http://localhost:11434/v1` |
 | `ACTUATOR_DRY_RUN` | `true` (default): commands are only simulated. Set to `false` to really execute approved actions, on a test stack only |
+| `PROMETHEUS_URL` | Prometheus used by the recovery check (default `http://localhost:9090`) |
 
 ## Project structure
 
@@ -213,7 +214,7 @@ docker stats                  # live resource usage
 - Dry-run by default (`ACTUATOR_DRY_RUN=true`); commands run with `shell=False`, with a timeout and truncated output.
 - Produces the `ActionResult` and runs a pluggable recovery check, whose failure never hides the action result.
 - Automated tests in `tests/test_actuator.py`.
+- Recovery check (BF-10): after a real execution, the actuator asks Prometheus whether the service is healthy again and requires several consecutive healthy answers. The PromQL query per action lives in `config/recovery_checks.yaml`; it is skipped in dry-run.
 
 **Next**
-- Recovery check based on Prometheus metrics.
 - Evaluation of the human-validation and execution loop.
