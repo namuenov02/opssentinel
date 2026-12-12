@@ -46,6 +46,7 @@ Copy `.env.example` to `.env` and fill it in. **Never commit `.env`**, it is in 
 | `OLLAMA_BASE_URL` | `http://localhost:11434/v1` |
 | `ACTUATOR_DRY_RUN` | `true` (default): commands are only simulated. Set to `false` to really execute approved actions, on a test stack only |
 | `PROMETHEUS_URL` | Prometheus used by the recovery check (default `http://localhost:9090`) |
+| `OPSSENTINEL_DB` | SQLite file holding proposals, the audit log and agent outputs (default: in memory, lost on restart). The Docker image sets it to `/data/opssentinel.db` on a volume |
 
 ## Project structure
 
@@ -192,13 +193,13 @@ docker stats                  # live resource usage
 ## Contributions
 
 ### Mohammed Amine BELLAR (Repo, quality and security)
-
-- Dockerfile and Docker Compose for one-command startup: multi-stage image, non-root user, healthcheck, localhost-only port, dry-run by default; real execution only through a separate override file.
   
 **Development environment**
 - Set up Ubuntu on WSL2 with Docker Engine and Docker Compose, `uv`, Python 3.12 and Git.
 - Configured WSL resources (`.wslconfig`) to run the observability stack and the test environment.
 - Set up GitHub CLI authentication for the team workflow.
+- Dockerfile and Docker Compose for one-command startup: multi-stage image, non-root user, healthcheck, localhost-only port, dry-run by default; real execution only through a separate override file.
+- Persistence in SQLite (proposals, decisions, results, audit journal, incidents, alerts, evidence, diagnoses), with a Docker volume. An action is saved as `executing` before it runs, so a crash can never lead to a second execution.
 
 **Repository and quality**
 - Created the project structure under `src/opssentinel/` (one package per agent/component), plus `config/`, `deploy/`, `tests/` and `docs/`.
