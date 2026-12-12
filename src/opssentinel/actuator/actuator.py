@@ -8,7 +8,7 @@ from .runner import CommandRunner
 
 MAX_OUTPUT_CHARS = 2000
 
-RecoveryChecker = Callable[[ActionProposal], RecoveryCheck]
+RecoveryChecker = Callable[[ActionProposal], RecoveryCheck | None]
 
 
 def _truncate(text: str) -> str:

@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from opssentinel.actuator import Actuator, build_runner
+from opssentinel.actuator import Actuator, build_recovery_check, build_runner
 from opssentinel.contracts import ActionProposal
 from opssentinel.guardrail import Guardrail, load_allowed_actions
 
@@ -43,7 +43,9 @@ def create_app(
     store = store or ProposalStore()
     # The actuator shares the guardrail so the hourly limits are counted once.
     # build_runner() is dry-run unless ACTUATOR_DRY_RUN=false.
-    actuator = actuator or Actuator(guardrail, build_runner())
+    actuator = actuator or Actuator(
+        guardrail, build_runner(), recovery_check=build_recovery_check()
+    )
     execute_lock = threading.Lock()
     observations = observations or ObservationStore()
 
