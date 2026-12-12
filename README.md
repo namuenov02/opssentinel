@@ -127,6 +127,23 @@ uv run uvicorn opssentinel.api.app:app --reload
 Open http://127.0.0.1:8000/docs for the interactive page (submit, approve and reject proposals).
 Load demo data with `uv run python scripts/seed_demo.py`, then open http://127.0.0.1:8000.
 
+## Running with Docker
+
+```bash
+docker compose up -d --build
+```
+
+The API is available at http://127.0.0.1:8000 (localhost only, no authentication yet). Execution is dry-run by default.
+
+Real execution, on a test stack only:
+
+```bash
+DOCKER_GID=$(stat -c '%g' /var/run/docker.sock) \
+  docker compose -f docker-compose.yml -f docker-compose.real.yml up -d
+```
+
+This mounts the Docker socket into the API container, which gives it control of the host's Docker. The recovery check reads Prometheus from the host (`http://host.docker.internal:9090`), so start `deploy/observability` first.
+
 | Endpoint | Description |
 |---|---|
 | `GET /health` | Health check |
@@ -176,6 +193,8 @@ docker stats                  # live resource usage
 
 ### Mohammed Amine BELLAR (Repo, quality and security)
 
+- Dockerfile and Docker Compose for one-command startup: multi-stage image, non-root user, healthcheck, localhost-only port, dry-run by default; real execution only through a separate override file.
+  
 **Development environment**
 - Set up Ubuntu on WSL2 with Docker Engine and Docker Compose, `uv`, Python 3.12 and Git.
 - Configured WSL resources (`.wslconfig`) to run the observability stack and the test environment.
