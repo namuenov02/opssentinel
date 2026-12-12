@@ -1,0 +1,17 @@
+services:
+  api:
+    build: .
+    image: opssentinel-api:dev
+    ports:
+      # Localhost only: the API has no authentication yet.
+      - "127.0.0.1:8000:8000"
+    environment:
+      ACTUATOR_DRY_RUN: "true"
+      # Prometheus published by deploy/observability on the host
+      PROMETHEUS_URL: http://host.docker.internal:9090
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped

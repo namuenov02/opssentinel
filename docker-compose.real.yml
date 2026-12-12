@@ -1,0 +1,10 @@
+# Real execution: gives the API control of the host's Docker.
+# Use it only on a test stack, never on something you care about.
+services:
+  api:
+    environment:
+      ACTUATOR_DRY_RUN: "false"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - "${DOCKER_GID:?set DOCKER_GID, see the README}"
