@@ -12,6 +12,7 @@ from opssentinel.actuator import Actuator, build_recovery_check, build_runner
 from opssentinel.contracts import ActionProposal
 from opssentinel.guardrail import Guardrail, load_allowed_actions
 
+from .db import Database
 from .observations import ObservationStore, create_observations_router
 from .report import build_incident_report
 from .store import AuditEvent, ProposalRecord, ProposalStore, Status
@@ -41,16 +42,23 @@ def create_app(
     if guardrail is None:
         path = os.environ.get("ALLOWED_ACTIONS_PATH", str(DEFAULT_CONFIG))
         guardrail = Guardrail(load_allowed_actions(path))
-    store = store or ProposalStore()
+
+    # OPSSENTINEL_DB is a SQLite file path; unset means in memory (lost on restart).
+    db: Database | None = None
+    if store is None or observations is None:
+        db = Database(os.environ.get("OPSSENTINEL_DB", ":memory:"))
+    store = store or ProposalStore(db)
+    observations = observations or ObservationStore(db)
+
     # The actuator shares the guardrail so the hourly limits are counted once.
     # build_runner() is dry-run unless ACTUATOR_DRY_RUN=false.
     actuator = actuator or Actuator(
         guardrail, build_runner(), recovery_check=build_recovery_check()
     )
+    decision_lock = threading.Lock()
     execute_lock = threading.Lock()
-    observations = observations or ObservationStore()
 
-    app = FastAPI(title="OpsSentinel API", version="0.2.0")
+    app = FastAPI(title="OpsSentinel API", version="0.3.0")
 
     def get_or_404(proposal_id: str) -> ProposalRecord:
         record = store.get(proposal_id)
@@ -64,24 +72,26 @@ def create_app(
 
     @app.post("/proposals", response_model=ProposalRecord, status_code=201)
     def submit_proposal(proposal: ActionProposal) -> ProposalRecord:
-        if store.get(proposal.id) is not None:
-            raise HTTPException(status_code=409, detail="proposal already exists")
-        decision = guardrail.check(proposal)
-        if decision.allowed:
-            record = ProposalRecord(
-                proposal=proposal,
-                status="pending",
-                dry_run_command=decision.dry_run_command,
-            )
-            store.log("submitted", proposal.id)
-        else:
-            record = ProposalRecord(
-                proposal=proposal,
-                status="blocked",
-                guardrail_reasons=decision.reasons,
-            )
-            store.log("blocked", proposal.id, detail="; ".join(decision.reasons))
-        store.add(record)
+        with decision_lock:
+            if store.get(proposal.id) is not None:
+                raise HTTPException(status_code=409, detail="proposal already exists")
+            decision = guardrail.check(proposal)
+            if decision.allowed:
+                record = ProposalRecord(
+                    proposal=proposal,
+                    status="pending",
+                    dry_run_command=decision.dry_run_command,
+                )
+                store.add(record)
+                store.log("submitted", proposal.id)
+            else:
+                record = ProposalRecord(
+                    proposal=proposal,
+                    status="blocked",
+                    guardrail_reasons=decision.reasons,
+                )
+                store.add(record)
+                store.log("blocked", proposal.id, detail="; ".join(decision.reasons))
         return record
 
     @app.get("/proposals", response_model=list[ProposalRecord])
@@ -94,51 +104,59 @@ def create_app(
 
     @app.post("/proposals/{proposal_id}/approve", response_model=ProposalRecord)
     def approve(proposal_id: str, body: ApproveRequest) -> ProposalRecord:
-        record = get_or_404(proposal_id)
-        if record.status != "pending":
-            raise HTTPException(
-                status_code=409,
-                detail=f"proposal is '{record.status}', not pending",
-            )
-        # Re-check at approval time: the rules may have changed since submission.
-        decision = guardrail.check(record.proposal)
-        if not decision.allowed:
-            record.status = "blocked"
-            record.guardrail_reasons = decision.reasons
-            store.log(
-                "blocked_at_approval",
-                proposal_id,
-                actor=body.approved_by,
-                detail="; ".join(decision.reasons),
-            )
-            raise HTTPException(status_code=409, detail=decision.reasons)
-        record.status = "approved"
-        record.dry_run_command = decision.dry_run_command
-        record.decided_by = body.approved_by
-        record.decided_at = datetime.now(UTC)
-        store.log("approved", proposal_id, actor=body.approved_by)
+        with decision_lock:
+            record = get_or_404(proposal_id)
+            if record.status != "pending":
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"proposal is '{record.status}', not pending",
+                )
+            # Re-check at approval time: the rules may have changed since submission.
+            decision = guardrail.check(record.proposal)
+            if not decision.allowed:
+                record.status = "blocked"
+                record.guardrail_reasons = decision.reasons
+                store.save(record)
+                store.log(
+                    "blocked_at_approval",
+                    proposal_id,
+                    actor=body.approved_by,
+                    detail="; ".join(decision.reasons),
+                )
+                raise HTTPException(status_code=409, detail=decision.reasons)
+            record.status = "approved"
+            record.dry_run_command = decision.dry_run_command
+            record.decided_by = body.approved_by
+            record.decided_at = datetime.now(UTC)
+            store.save(record)
+            store.log("approved", proposal_id, actor=body.approved_by)
         return record
 
     @app.post("/proposals/{proposal_id}/reject", response_model=ProposalRecord)
     def reject(proposal_id: str, body: RejectRequest) -> ProposalRecord:
-        record = get_or_404(proposal_id)
-        if record.status != "pending":
-            raise HTTPException(
-                status_code=409,
-                detail=f"proposal is '{record.status}', not pending",
+        with decision_lock:
+            record = get_or_404(proposal_id)
+            if record.status != "pending":
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"proposal is '{record.status}', not pending",
+                )
+            record.status = "rejected"
+            record.decided_by = body.rejected_by
+            record.decided_at = datetime.now(UTC)
+            record.decision_reason = body.reason
+            store.save(record)
+            store.log(
+                "rejected", proposal_id, actor=body.rejected_by, detail=body.reason
             )
-        record.status = "rejected"
-        record.decided_by = body.rejected_by
-        record.decided_at = datetime.now(UTC)
-        record.decision_reason = body.reason
-        store.log("rejected", proposal_id, actor=body.rejected_by, detail=body.reason)
         return record
 
     @app.post("/proposals/{proposal_id}/execute", response_model=ProposalRecord)
     def execute(proposal_id: str) -> ProposalRecord:
-        record = get_or_404(proposal_id)
         # The lock stops a double click from running the same action twice.
+        # The record is read inside the lock, because get() returns a copy.
         with execute_lock:
+            record = get_or_404(proposal_id)
             if record.status != "approved":
                 raise HTTPException(
                     status_code=409,
@@ -146,11 +164,16 @@ def create_app(
                 )
             if record.decided_by is None or record.decided_at is None:
                 raise HTTPException(status_code=409, detail="approval data is missing")
+            # Saved before running: after a crash the proposal stays "executing"
+            # and can never be run a second time by mistake.
+            record.status = "executing"
+            store.save(record)
             result = actuator.execute(
                 record.proposal, record.decided_by, record.decided_at
             )
             record.result = result
             record.status = "executed" if result.success else "failed"
+            store.save(record)
         store.log(
             record.status,
             proposal_id,
@@ -180,7 +203,7 @@ def create_app(
             media_type="text/markdown; charset=utf-8",
             headers={"X-Content-Type-Options": "nosniff"},
         )
-    
+
     app.include_router(create_observations_router(observations))
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
@@ -194,6 +217,7 @@ def create_app(
             STATIC_DIR / "index.html",
             headers={"Content-Security-Policy": UI_CSP},
         )
+
     return app
 
 
