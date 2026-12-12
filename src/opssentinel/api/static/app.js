@@ -156,19 +156,46 @@ function renderProposals(records) {
   }));
 }
 
+function reportBlock(id) {
+  const pre = el("pre", {}, "Loading...");
+  const details = el("details", {}, el("summary", {}, "Incident report"), pre);
+  details.addEventListener("toggle", async () => {
+    if (!details.open) return;
+    pre.textContent = "Loading...";
+    try {
+      const res = await fetch(`/incidents/${encodeURIComponent(id)}/report`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      pre.textContent = await res.text();
+    } catch (err) {
+      pre.textContent = err.message;
+    }
+  });
+  return details;
+}
+
 function renderIncidents(incidents) {
   if (!incidents.length) return empty("No incidents.");
-  return el("div", {}, incidents.map((i) => card(
-    el("header", {}, el("h3", {}, i.id), el("span", { class: "muted" }, fmtTime(i.detected_at))),
-    el("p", {}, "Services affected: ", chips(i.services_affected)),
-    el("p", { class: "muted" }, `${i.alerts_count} grouped alert(s)`),
-    el("p", {}, "Probable causes"),
-    el("ul", {}, i.probable_causes.map((c) =>
-      el("li", {}, `${c.service} (${Math.round(c.score * 100)}%) — ${c.reason}`))),
-    i.recent_changes.length
-      ? [el("p", {}, "Recent changes"), el("ul", {}, i.recent_changes.map((c) => el("li", {}, c)))]
-      : null,
-  )));
+  return el("div", {}, incidents.map((i) => {
+    const fileName = "incident-" + i.id.replace(/[^A-Za-z0-9._-]/g, "_") + ".md";
+    return card(
+      el("header", {}, el("h3", {}, i.id), el("span", { class: "muted" }, fmtTime(i.detected_at))),
+      el("p", {}, "Services affected: ", chips(i.services_affected)),
+      el("p", { class: "muted" }, `${i.alerts_count} grouped alert(s)`),
+      el("p", {}, "Probable causes"),
+      el("ul", {}, i.probable_causes.map((c) =>
+        el("li", {}, `${c.service} (${Math.round(c.score * 100)}%) — ${c.reason}`))),
+      i.recent_changes.length
+        ? [el("p", {}, "Recent changes"), el("ul", {}, i.recent_changes.map((c) => el("li", {}, c)))]
+        : null,
+      reportBlock(i.id),
+      el("div", { class: "actions" },
+        el("a", {
+          class: "btn",
+          href: `/incidents/${encodeURIComponent(i.id)}/report`,
+          download: fileName,
+        }, "Download .md")),
+    );
+  }));
 }
 
 function renderAlerts(alerts) {

@@ -4,15 +4,16 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from opssentinel.actuator import Actuator, build_runner
+from opssentinel.actuator import Actuator, build_recovery_check, build_runner
 from opssentinel.contracts import ActionProposal
 from opssentinel.guardrail import Guardrail, load_allowed_actions
 
 from .observations import ObservationStore, create_observations_router
+from .report import build_incident_report
 from .store import AuditEvent, ProposalRecord, ProposalStore, Status
 
 DEFAULT_CONFIG = (
@@ -43,7 +44,9 @@ def create_app(
     store = store or ProposalStore()
     # The actuator shares the guardrail so the hourly limits are counted once.
     # build_runner() is dry-run unless ACTUATOR_DRY_RUN=false.
-    actuator = actuator or Actuator(guardrail, build_runner())
+    actuator = actuator or Actuator(
+        guardrail, build_runner(), recovery_check=build_recovery_check()
+    )
     execute_lock = threading.Lock()
     observations = observations or ObservationStore()
 
@@ -160,6 +163,24 @@ def create_app(
     def audit() -> list[AuditEvent]:
         return store.audit()
 
+    @app.get("/incidents/{incident_id}/report", response_class=PlainTextResponse)
+    def incident_report(incident_id: str) -> PlainTextResponse:
+        incident = observations.incidents.get(incident_id)
+        if incident is None:
+            raise HTTPException(status_code=404, detail="incident not found")
+        text = build_incident_report(
+            incident,
+            observations.diagnoses.get(incident_id),
+            observations.evidence,
+            store.list_records(),
+            store.audit(),
+        )
+        return PlainTextResponse(
+            text,
+            media_type="text/markdown; charset=utf-8",
+            headers={"X-Content-Type-Options": "nosniff"},
+        )
+    
     app.include_router(create_observations_router(observations))
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 

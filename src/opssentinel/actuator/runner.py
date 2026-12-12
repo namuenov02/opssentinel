@@ -54,7 +54,10 @@ class DryRunRunner:
         return CommandOutput(returncode=0, stdout="[dry-run] " + " ".join(command))
 
 
-def build_runner() -> CommandRunner:
+def is_dry_run() -> bool:
     """Dry-run unless ACTUATOR_DRY_RUN is explicitly set to 'false'."""
-    dry_run = os.environ.get("ACTUATOR_DRY_RUN", "true").strip().lower() != "false"
-    return DryRunRunner() if dry_run else SubprocessRunner()
+    return os.environ.get("ACTUATOR_DRY_RUN", "true").strip().lower() != "false"
+
+
+def build_runner() -> CommandRunner:
+    return DryRunRunner() if is_dry_run() else SubprocessRunner()

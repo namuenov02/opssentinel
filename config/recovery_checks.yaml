@@ -1,0 +1,12 @@
+# One check per action, run after the action has been executed.
+# The query must return samples that are non-zero when the service is healthy.
+# Use "bool" so that a healthy value is 1 and an unhealthy one is 0.
+# {target} is replaced by the (already validated) target name.
+prometheus_url: http://localhost:9090
+checks:
+  restart_service:
+    query: '(time() - container_last_seen{name="{target}"}) < bool 30'
+    initial_delay_seconds: 5
+    interval_seconds: 5
+    timeout_seconds: 60
+    stable_checks: 3

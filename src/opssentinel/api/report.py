@@ -34,19 +34,13 @@ RESULT_EVENTS = {"executed", "failed"}
 DATA_LIMITS = [
     "## Data limits",
     "",
-    (
-        "- This report is assembled by code from recorded data only. The diagnosis "
-        "text itself was written by the Investigator agent."
-    ),
+    ("- This report is assembled by code from recorded data only. The diagnosis "
+    "text itself was written by the Investigator agent."),
     "- The diagnosis has no timestamp, so it is shown outside the timeline.",
-    (
-        "- The API checked that cited evidence exists when the diagnosis was stored. "
-        "Whether the verifier replayed each evidence is not recorded here."
-    ),
-    (
-        "- Data is held in memory: the report reflects what the API has recorded "
-        "since its last start."
-    ),
+    ("- The API checked that cited evidence exists when the diagnosis was stored. "
+    "Whether the verifier replayed each evidence is not recorded here."),
+    ("- Data is held in memory: the report reflects what the API has recorded "
+    "since its last start."),
 ]
 
 
@@ -169,10 +163,8 @@ def _timeline(
     events: list[tuple[datetime, str]] = [
         (
             _utc(incident.detected_at),
-            (
-                f"Incident detected: {incident.alerts_count} grouped alert(s), "
-                f"services affected: {_ids(incident.services_affected)}"
-            ),
+            (f"Incident detected: {incident.alerts_count} grouped alert(s), "
+            f"services affected: {_ids(incident.services_affected)}"),
         )
     ]
     for evidence_id in cited:
