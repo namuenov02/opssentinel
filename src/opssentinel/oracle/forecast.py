@@ -23,4 +23,4 @@ if __name__ == "__main__":
     # Donnees inventees : memoire en % toutes les 10 minutes
     minutes = [0, 10, 20, 30, 40, 50]
     memoire = [40, 45, 49, 55, 60, 65]
-    print(predire("wordpress", minutes, memoire, seuil=90))
+    print(predire("mon-service", minutes, memoire, seuil=90))
