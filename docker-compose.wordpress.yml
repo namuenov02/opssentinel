@@ -1,0 +1,6 @@
+# Use with: docker compose -f docker-compose.yml -f docker-compose.wordpress.yml up -d
+services:
+  api:
+    environment:
+      ALLOWED_ACTIONS_PATH: /app/config/generic-wordpress/allowed_actions.yaml
+      RECOVERY_CHECKS_PATH: /app/config/generic-wordpress/recovery_checks.yaml

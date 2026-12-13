@@ -1,0 +1,14 @@
+prometheus_url: http://localhost:9090
+checks:
+  restart_wordpress:
+    query: '(time() - container_last_seen{name="{target}"}) < bool 30'
+    initial_delay_seconds: 5
+    interval_seconds: 5
+    timeout_seconds: 60
+    stable_checks: 3
+  restart_database:
+    query: '(time() - container_last_seen{name="{target}"}) < bool 30'
+    initial_delay_seconds: 15
+    interval_seconds: 5
+    timeout_seconds: 120
+    stable_checks: 3

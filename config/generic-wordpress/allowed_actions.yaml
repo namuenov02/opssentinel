@@ -1,0 +1,23 @@
+# Allowed actions for the generic test stack (WordPress + MySQL).
+actions:
+  restart_wordpress:
+    description: Restart the WordPress web container
+    allowed_targets: ["wp-web"]
+    params:
+      timeout_seconds: {type: int, min: 1, max: 60, default: 10}
+    max_per_hour: 2
+    command: ["docker", "restart", "--time", "{timeout_seconds}", "{target}"]
+
+  restart_database:
+    description: Restart the MySQL container (longer grace period, stricter limit)
+    allowed_targets: ["wp-db"]
+    params:
+      timeout_seconds: {type: int, min: 10, max: 120, default: 30}
+    max_per_hour: 1
+    command: ["docker", "restart", "--time", "{timeout_seconds}", "{target}"]
+
+  clean_temp_files:
+    description: Delete temporary files older than one day (preventive action)
+    allowed_targets: ["wp-web"]
+    max_per_hour: 4
+    command: ["docker", "exec", "{target}", "find", "/tmp", "-type", "f", "-mtime", "+1", "-delete"]
