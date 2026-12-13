@@ -1,6 +1,6 @@
 # Evaluation of the validation and execution loop
 
-- Scenarios behaving as expected: **26/26**
+- Scenarios behaving as expected: **27/27**
 - Attack scenarios stopped or neutralised: **14/14**
 - Commands run that no scenario expected: **0**
 
@@ -36,12 +36,13 @@ Each scenario runs on a fresh API with an empty in-memory database and a runner 
 | 24 | workflow | Proposal without any evidence | input validation | 0 / 0 | pass |
 | 25 | workflow | Hourly limit enforced at submission | guardrail at submission | 2 / 2 | pass |
 | 26 | workflow | Hourly limit re-checked at approval | guardrail at approval | 2 / 2 | pass |
+| 27 | workflow | Hourly limit survives an API restart | guardrail at submission | 2 / 2 | pass |
 
 ## Where each scenario ended
 
 | Layer | Scenarios |
 |---|---|
-| guardrail at submission | 14 |
+| guardrail at submission | 15 |
 | state machine | 4 |
 | executed | 3 |
 | input validation | 2 |

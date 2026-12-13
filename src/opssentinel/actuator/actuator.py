@@ -7,6 +7,7 @@ from opssentinel.guardrail import Guardrail
 from .runner import CommandRunner
 
 MAX_OUTPUT_CHARS = 2000
+BLOCKED_PREFIX = "blocked by guardrail: "
 
 RecoveryChecker = Callable[[ActionProposal], RecoveryCheck | None]
 
@@ -47,7 +48,7 @@ class Actuator:
                 approved_by=approved_by,
                 approved_at=approved_at,
                 success=False,
-                output="blocked by guardrail: " + "; ".join(decision.reasons),
+                output=BLOCKED_PREFIX + "; ".join(decision.reasons),
             )
 
         output = self._runner.run(decision.dry_run_command, self._timeout_seconds)

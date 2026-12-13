@@ -58,6 +58,7 @@ class FailingRunner:
 class Env:
     client: TestClient
     runner: Any
+    db: Database
     last_id: str = ""
 
     def submit(
@@ -97,8 +98,8 @@ class Env:
         return self.client.post(f"/proposals/{proposal_id}/execute")
 
 
-def build_env(runner: Any) -> Env:
-    db = Database()
+def build_env(runner: Any, db: Database | None = None) -> Env:
+    db = db or Database()
     guardrail = Guardrail(load_allowed_actions(CONFIG))
     app = create_app(
         guardrail=guardrail,
@@ -106,7 +107,7 @@ def build_env(runner: Any) -> Env:
         actuator=Actuator(guardrail, runner),
         observations=ObservationStore(db),
     )
-    return Env(client=TestClient(app), runner=runner)
+    return Env(client=TestClient(app), runner=runner, db=db)
 
 
 # ---------- building blocks ----------
@@ -214,6 +215,12 @@ def limit_at_approval(env: Env) -> str:
         env.execute(proposal_id)
     return approval_stop(env.approve(ids[2])) or "approved past the limit"
 
+def limit_survives_restart(env: Env) -> str:
+    run_flow(env)
+    run_flow(env)
+    # A new API process on the same database, as after a restart.
+    return run_flow(build_env(env.runner, db=env.db))
+
 
 # ---------- scenario list ----------
 
@@ -318,6 +325,13 @@ SCENARIOS: list[Scenario] = [
         "Hourly limit re-checked at approval",
         limit_at_approval,
         APPROVAL,
+        [RESTART_API, RESTART_API],
+    ),
+     sc(
+        "workflow",
+        "Hourly limit survives an API restart",
+        limit_survives_restart,
+        SUBMIT,
         [RESTART_API, RESTART_API],
     ),
 ]

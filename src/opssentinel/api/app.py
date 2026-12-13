@@ -15,6 +15,7 @@ from opssentinel.guardrail import Guardrail, load_allowed_actions
 from .db import Database
 from .observations import ObservationStore, create_observations_router
 from .report import build_incident_report
+from .restore import restore_rate_limits
 from .store import AuditEvent, ProposalRecord, ProposalStore, Status
 
 DEFAULT_CONFIG = (
@@ -49,7 +50,7 @@ def create_app(
         db = Database(os.environ.get("OPSSENTINEL_DB", ":memory:"))
     store = store or ProposalStore(db)
     observations = observations or ObservationStore(db)
-
+    restore_rate_limits(guardrail, store)
     # The actuator shares the guardrail so the hourly limits are counted once.
     # build_runner() is dry-run unless ACTUATOR_DRY_RUN=false.
     actuator = actuator or Actuator(
