@@ -164,6 +164,23 @@ This mounts the Docker socket into the API container, which gives it control of 
 
 The API is local only (no authentication yet): keep it on `127.0.0.1`.
 
+## Generic test: WordPress and MySQL
+
+A stack that was not used during development. OpsSentinel is pointed at it with configuration files only.
+
+```bash
+cd deploy/generic-test && cp .env.example .env && docker compose up -d && cd ../..
+docker compose -f docker-compose.yml -f docker-compose.wordpress.yml up -d --build
+```
+
+| File | Role |
+|---|---|
+| `deploy/generic-test/docker-compose.yml` | WordPress (`wp-web`, port 8082) and MySQL (`wp-db`) |
+| `config/generic-wordpress/allowed_actions.yaml` | Allowed actions, each bound to its container |
+| `config/generic-wordpress/recovery_checks.yaml` | PromQL recovery queries per action |
+
+`tests/test_generic_config.py` checks the configuration and that no service name is hard-coded in `src/`.
+
 ## Evaluating the validation loop
 
 ```bash
@@ -194,8 +211,8 @@ docker stats                  # live resource usage
 
 | Member | Area |
 |---|---|
-| TBD | Data, observability and ML (Sentinel, Oracle) |
-| TBD | LLM agents (Investigator, Planner, ops-mcp, verifier) |
+| Ayman KAFIF | Data, observability and ML (Sentinel, Oracle) |
+| Abderhman Abbad AL ANDALOUSSI | LLM agents (Investigator, Planner, ops-mcp, verifier) |
 | Mohammed Amine BELLAR | Repo, CI, contracts, guardrail, actuator, API and UI |
 
 ## Contributions
@@ -209,6 +226,7 @@ docker stats                  # live resource usage
 - Dockerfile and Docker Compose for one-command startup: multi-stage image, non-root user, healthcheck, localhost-only port, dry-run by default; real execution only through a separate override file.
 - Persistence in SQLite (proposals, decisions, results, audit journal, incidents, alerts, evidence, diagnoses), with a Docker volume. An action is saved as `executing` before it runs, so a crash can never lead to a second execution.
 - Evaluation of the validation and execution loop: 26 replayable scenarios with a results table; it found and fixed a guardrail flaw (a target ending in a newline was accepted).
+- Generic test configuration (WordPress + MySQL): test stack, allowed actions and recovery checks as configuration only, plus a test that no service name is hard-coded in the source.
 
 **Repository and quality**
 - Created the project structure under `src/opssentinel/` (one package per agent/component), plus `config/`, `deploy/`, `tests/` and `docs/`.
