@@ -11,7 +11,7 @@ from .config import ActionSpec, AllowedActions, ParamSpec
 
 # Only plain names are accepted for targets and string params.
 # This blocks shell metacharacters and path tricks.
-SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
+SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}\Z")
 
 
 class GuardrailDecision(BaseModel):
