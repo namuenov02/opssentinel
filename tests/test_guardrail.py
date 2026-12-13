@@ -24,7 +24,10 @@ def proposal(action: str, target: str, params: dict | None = None) -> ActionProp
         evidence_ids=["ev-1"],
     )
 
-
+def test_target_with_trailing_newline_denied(guardrail):
+    decision = guardrail.check(proposal("restart_service", "api\n"))
+    assert not decision.allowed
+    
 def test_allowed_action_returns_dry_run(guardrail):
     decision = guardrail.check(proposal("restart_service", "api"))
     assert decision.allowed
