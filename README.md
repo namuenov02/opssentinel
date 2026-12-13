@@ -164,6 +164,14 @@ This mounts the Docker socket into the API container, which gives it control of 
 
 The API is local only (no authentication yet): keep it on `127.0.0.1`.
 
+## Evaluating the validation loop
+
+```bash
+uv run python -m opssentinel.evaluation --output docs/evaluation-loop.md
+```
+
+Replays 26 scenarios (legitimate use, attacks on the guardrail, workflow rules) on a fresh API and reports where each one ended and whether any unexpected command ran. The result is also checked by `tests/test_evaluation.py` in CI.
+
 ## Useful commands
 
 ```bash
@@ -200,6 +208,7 @@ docker stats                  # live resource usage
 - Set up GitHub CLI authentication for the team workflow.
 - Dockerfile and Docker Compose for one-command startup: multi-stage image, non-root user, healthcheck, localhost-only port, dry-run by default; real execution only through a separate override file.
 - Persistence in SQLite (proposals, decisions, results, audit journal, incidents, alerts, evidence, diagnoses), with a Docker volume. An action is saved as `executing` before it runs, so a crash can never lead to a second execution.
+- Evaluation of the validation and execution loop: 26 replayable scenarios with a results table; it found and fixed a guardrail flaw (a target ending in a newline was accepted).
 
 **Repository and quality**
 - Created the project structure under `src/opssentinel/` (one package per agent/component), plus `config/`, `deploy/`, `tests/` and `docs/`.
@@ -235,6 +244,3 @@ docker stats                  # live resource usage
 - Produces the `ActionResult` and runs a pluggable recovery check, whose failure never hides the action result.
 - Automated tests in `tests/test_actuator.py`.
 - Recovery check (BF-10): after a real execution, the actuator asks Prometheus whether the service is healthy again and requires several consecutive healthy answers. The PromQL query per action lives in `config/recovery_checks.yaml`; it is skipped in dry-run.
-
-**Next**
-- Evaluation of the human-validation and execution loop.
