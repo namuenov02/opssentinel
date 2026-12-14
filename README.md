@@ -187,7 +187,7 @@ docker compose -f docker-compose.yml -f docker-compose.wordpress.yml up -d --bui
 uv run python -m opssentinel.evaluation --output docs/evaluation-loop.md
 ```
 
-Replays 26 scenarios (legitimate use, attacks on the guardrail, workflow rules) on a fresh API and reports where each one ended and whether any unexpected command ran. The result is also checked by `tests/test_evaluation.py` in CI.
+Replays 27 scenarios (legitimate use, attacks on the guardrail, workflow rules) on a fresh API and reports where each one ended and whether any unexpected command ran. The result is also checked by `tests/test_evaluation.py` in CI.
 
 ## Useful commands
 
@@ -227,6 +227,7 @@ docker stats                  # live resource usage
 - Persistence in SQLite (proposals, decisions, results, audit journal, incidents, alerts, evidence, diagnoses), with a Docker volume. An action is saved as `executing` before it runs, so a crash can never lead to a second execution.
 - Evaluation of the validation and execution loop: 26 replayable scenarios with a results table; it found and fixed a guardrail flaw (a target ending in a newline was accepted).
 - Generic test configuration (WordPress + MySQL): test stack, allowed actions and recovery checks as configuration only, plus a test that no service name is hard-coded in the source.
+- Hourly execution limits are rebuilt from the stored results at startup, so restarting the API cannot reset a safety limit (an execution interrupted by a crash counts as having run).
 
 **Repository and quality**
 - Created the project structure under `src/opssentinel/` (one package per agent/component), plus `config/`, `deploy/`, `tests/` and `docs/`.
