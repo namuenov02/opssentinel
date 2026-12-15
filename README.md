@@ -212,7 +212,7 @@ docker stats                  # live resource usage
 | Member | Area |
 |---|---|
 | Ayman KAFIF | Data, observability and ML (Sentinel, Oracle) |
-| Abderhman Abbad AL ANDALOUSSI | LLM agents (Investigator, Planner, ops-mcp, verifier) |
+| Abderhman AMMAR EL IDRISSI | LLM agents (Investigator, Planner, ops-mcp, verifier) |
 | Mohammed Amine BELLAR | Repo, CI, contracts, guardrail, actuator, API and UI |
 
 ## Contributions
