@@ -1,0 +1,59 @@
+# Configuration des cerveaux d'OpsSentinel (Sentinel, Oracle, ops-mcp, agents LLM).
+# TOUT ce qui dépend de l'application surveillée est ici, jamais dans le code.
+# ${NOM:-défaut} = variable d'environnement (fichier .env), avec une valeur par défaut.
+# Dans les requêtes PromQL : $SVC = label du service, $PROJECT = projet Compose surveillé.
+# Les actions autorisées sont dans config/allowed_actions.yaml (garde-fou de l'équipe).
+
+mode: propose            # observe = diagnostique sans proposer d'action ; propose = propose + validation humaine
+
+sources:
+  prometheus_url: ${PROMETHEUS_URL:-http://localhost:9090}
+  loki_url: ${LOKI_URL:-}                     # vide tant que Loki n'est pas déployé : Sentinel ignore les logs
+  docker_host: ${DOCKER_HOST:-unix:///var/run/docker.sock}
+  mcp_url: ${MCP_URL:-http://127.0.0.1:8765/mcp}
+  api_url: ${OPSSENTINEL_API_URL:-http://127.0.0.1:8000}
+
+target:
+  compose_project: ${TARGET_PROJECT:-generic-test}
+
+metrics:                 # séries lues par Sentinel et par l'outil query_metrics (cAdvisor)
+  cpu:                   # cœurs CPU utilisés
+    query: 'sum by ($SVC) (rate(container_cpu_usage_seconds_total{container_label_com_docker_compose_project="$PROJECT"}[1m]))'
+    min_scale: 0.02
+  memory:                # octets
+    query: 'sum by ($SVC) (container_memory_working_set_bytes{container_label_com_docker_compose_project="$PROJECT"})'
+    min_scale: 5.0e+6
+  net_rx:                # octets reçus par seconde
+    query: 'sum by ($SVC) (rate(container_network_receive_bytes_total{container_label_com_docker_compose_project="$PROJECT"}[1m]))'
+    min_scale: 2000
+    direction: both      # une chute brutale du trafic est aussi un symptôme
+
+detection:
+  window_minutes: 30
+  recent_minutes: 3
+  step_seconds: 15
+  z_threshold: 4.0
+  cooldown_minutes: 15
+
+forecast:
+  horizon_minutes: 120
+  min_lead_minutes: 10
+  history_minutes: 360
+  step_seconds: 60
+  season_steps: 60
+  resources:
+    - name: memory
+      query: 'sum by ($SVC) (container_memory_working_set_bytes{container_label_com_docker_compose_project="$PROJECT"})'
+      limit_query: 'max by ($SVC) (container_spec_memory_limit_bytes{container_label_com_docker_compose_project="$PROJECT"} > 0)'
+      threshold_ratio: 0.95
+
+agent:
+  provider: ${LLM_PROVIDER:-groq}       # groq (clé GROQ_API_KEY) ou ollama (OLLAMA_BASE_URL)
+  model: ${LLM_MODEL:-openai/gpt-oss-20b}
+  temperature: 0
+  max_tool_calls: 12
+  max_verifier_returns: 2
+
+paths:
+  allowed_actions: ${ALLOWED_ACTIONS_PATH:-config/allowed_actions.yaml}
+  runbooks_dir: config/runbooks
