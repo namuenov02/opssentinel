@@ -145,6 +145,22 @@ DOCKER_GID=$(stat -c '%g' /var/run/docker.sock) \
 
 This mounts the Docker socket into the API container, which gives it control of the host's Docker. The recovery check reads Prometheus from the host (`http://host.docker.internal:9090`), so start `deploy/observability` first.
 
+## Running the demo of the agents
+
+The demo runs the whole chain (Sentinel, Oracle, Investigator, verifier, Planner) on a simulated lab and sends the results to the API. Stop the Docker API first, because both use port 8000.
+
+```bash
+# terminal 1: API and web interface
+OPSSENTINEL_DB=data/demo.db uv run uvicorn opssentinel.api.app:app --port 8000
+
+# terminal 2: the demo
+uv run python scripts/demo_cerveaux.py --llm scripted     # no network, no API key
+uv run python scripts/demo_cerveaux.py                    # Groq if GROQ_API_KEY is set in .env
+uv run python scripts/demo_cerveaux.py --injection        # security test with poisoned logs
+```
+
+Then open http://127.0.0.1:8000, enter your name, and approve or reject the proposals.
+
 | Endpoint | Description |
 |---|---|
 | `GET /health` | Health check |
@@ -261,5 +277,61 @@ docker stats                  # live resource usage
 - The only component allowed to execute commands (BF-10): it re-runs the guardrail before every execution and counts every attempt against the hourly limit.
 - Dry-run by default (`ACTUATOR_DRY_RUN=true`); commands run with `shell=False`, with a timeout and truncated output.
 - Produces the `ActionResult` and runs a pluggable recovery check, whose failure never hides the action result.
+
+### Abderrahman AMMAR EL IDRISSI (Detection, forecasting and LLM agents)
+
+**Sentinel, version 2** (`src/opssentinel/sentinel/`)
+- Anomaly detection with a robust z-score and Isolation Forest, log templating with Drain3, and root-cause ranking with PageRank (BF-02, BF-03).
+- Modules: `detectors.py`, `logs.py`, `rca.py` and `scan.py`.
+
+**Oracle, version 2** (`src/opssentinel/oracle/`)
+- Forecasting with LightGBM and an uncertainty interval (BF-04).
+- Modules: `forecasting.py` and `scan.py`.
+
+**Data adapters** (`src/opssentinel/adapters/`)
+- Adapters for Prometheus (metrics), Loki (logs) and the Docker API, so the agents read real data.
+
+**ops-mcp server and tools** (`src/opssentinel/mcp_server/`, `src/opssentinel/agents/toolbox.py`)
+- The tool server used by the agents, and the toolbox that also lets the verifier replay a cited evidence.
+
+**LLM agents** (`src/opssentinel/agents/`, `investigator/`, `planner/`)
+- Investigator and Planner built on a ReAct loop (`react.py`), with their prompts.
+- LLM access in `llm.py` (Groq when `GROQ_API_KEY` is set), evidence handling in `evidence.py`, rules in `rules.py`.
+- `api_client.py` sends incidents, alerts, evidence, diagnoses and proposals to the team API.
+
+**Verifier** (`src/opssentinel/verifier/`)
+- Replays each evidence cited by a diagnosis, keeps the confirmed claims and gives the Investigator feedback on the rejected ones (BF-07).
+
+**Supervisor** (`src/opssentinel/supervisor/`)
+- LangGraph graph: investigate, verify, publish, then submit a proposal. If the verification fails, the diagnosis goes back to the Investigator up to a configured limit, then the case is escalated to a human.
+- Routing is done by code, not by the LLM.
+
+**Configuration and runbooks**
+- `src/opssentinel/config.py` and `config/opssentinel.yaml`: agent limits, paths and data sources come from configuration, not from code.
+- Five runbooks in `config/runbooks/`: container crash, disk full, error rate, latency and network, memory leak.
+
+**End-to-end demo** (`src/opssentinel/demo/`, `scripts/demo_cerveaux.py`)
+- A simulated lab (fake Prometheus, Loki and Docker served over HTTP) and a scripted LLM, so the whole chain runs without network or API key.
+- An `--injection` mode that feeds poisoned logs to test prompt-injection resistance.
+
+**Tests**
+- `tests/test_brains_agents.py`, `test_brains_docker_api.py`, `test_brains_mcp.py`, `test_brains_oracle.py` and `test_brains_sentinel.py`.
 - Automated tests in `tests/test_actuator.py`.
 - Recovery check (BF-10): after a real execution, the actuator asks Prometheus whether the service is healthy again and requires several consecutive healthy answers. The PromQL query per action lives in `config/recovery_checks.yaml`; it is skipped in dry-run.
+
+### Aymane KAFIF (Observability, first Sentinel and Oracle, demo)
+
+**Observability stack** (`deploy/observability/`)
+- Docker Compose stack with Prometheus and cAdvisor, collecting the machine and container metrics (BF-01).
+
+**Oracle, version 1** (`src/opssentinel/oracle/forecast.py`)
+- Predicts when memory will reach a threshold with a linear regression and returns the result as a `RiskAlert` (BF-04).
+- Removed a hard-coded service name, to respect the genericity rule.
+- Automated tests in `tests/test_oracle.py`.
+
+**Sentinel, version 1** (`src/opssentinel/sentinel/detector.py`)
+- First anomaly detector, returning an `Incident` (BF-02).
+- Automated tests in `tests/test_sentinel.py`.
+
+**Demo script** (`scripts/envoyer_demo.py`)
+- Sends an alert and an incident produced by Sentinel and Oracle to the team API.
