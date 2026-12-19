@@ -198,6 +198,7 @@ def create_app(
             observations.evidence,
             store.list_records(),
             store.audit(),
+            verification=observations.verifications.get(incident_id),
         )
         return PlainTextResponse(
             text,

@@ -229,12 +229,24 @@ function evidenceDetails(id) {
   });
   return details;
 }
-
+function verificationNote(incidentId) {
+  const note = el("p", { class: "muted" }, "Verification: loading...");
+  request(`/diagnoses/${encodeURIComponent(incidentId)}/verification`)
+    .then((v) => {
+      note.textContent = `Verification: ${v.verified ? "passed" : "failed"}` +
+        (v.rejected_claims.length ? ` · ${v.rejected_claims.length} claim(s) rejected` : "");
+    })
+    .catch(() => {
+      note.textContent = "Verification: not recorded";
+    });
+  return note;
+}
 function renderDiagnoses(diagnoses) {
   if (!diagnoses.length) return empty("No diagnoses yet.");
   return el("div", {}, diagnoses.map((d) => card(
     el("header", {}, el("h3", {}, `${d.root_cause_service} (${d.incident_id})`), badge(d.confidence)),
     el("p", {}, d.root_cause_summary),
+    verificationNote(d.incident_id),
     el("p", { class: "muted" }, "Claims and their evidence"),
     el("ul", {}, d.claims.map((c) =>
       el("li", {}, c.statement, c.evidence_ids.map(evidenceDetails)))),

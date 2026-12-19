@@ -1,6 +1,12 @@
 from fastapi import APIRouter, HTTPException
 
-from opssentinel.contracts import Diagnosis, Evidence, Incident, RiskAlert
+from opssentinel.contracts import (
+    Diagnosis,
+    Evidence,
+    Incident,
+    RiskAlert,
+    VerificationResult,
+)
 
 from .db import Database, ModelMap
 
@@ -14,6 +20,7 @@ class ObservationStore:
         self.alerts = ModelMap(db, "alert", RiskAlert)
         self.evidence = ModelMap(db, "evidence", Evidence)
         self.diagnoses = ModelMap(db, "diagnosis", Diagnosis)  # keyed by incident_id
+        self.verifications = ModelMap(db, "verification", VerificationResult)  # idem
 
 def create_observations_router(store: ObservationStore) -> APIRouter:
     router = APIRouter()
@@ -72,5 +79,36 @@ def create_observations_router(store: ObservationStore) -> APIRouter:
     @router.get("/diagnoses", response_model=list[Diagnosis])
     def list_diagnoses() -> list[Diagnosis]:
         return list(store.diagnoses.values())
+
+    @router.post(
+        "/diagnoses/{incident_id}/verification",
+        response_model=VerificationResult,
+        status_code=201,
+    )
+    def add_verification(
+        incident_id: str, result: VerificationResult
+    ) -> VerificationResult:
+        if incident_id not in store.diagnoses:
+            raise HTTPException(status_code=404, detail="diagnosis not found")
+        if result.diagnosis_incident_id != incident_id:
+            raise HTTPException(
+                status_code=422,
+                detail="verification does not match the incident in the URL",
+            )
+        if incident_id in store.verifications:
+            raise HTTPException(
+                status_code=409, detail="diagnosis already has a verification result"
+            )
+        store.verifications[incident_id] = result
+        return result
+
+    @router.get(
+        "/diagnoses/{incident_id}/verification", response_model=VerificationResult
+    )
+    def get_verification(incident_id: str) -> VerificationResult:
+        result = store.verifications.get(incident_id)
+        if result is None:
+            raise HTTPException(status_code=404, detail="verification not found")
+        return result
 
     return router

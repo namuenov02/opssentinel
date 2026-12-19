@@ -10,7 +10,7 @@ import re
 from datetime import UTC, datetime
 from typing import Any
 
-from opssentinel.contracts import Diagnosis, Evidence, Incident
+from opssentinel.contracts import Diagnosis, Evidence, Incident, VerificationResult
 
 from .store import AuditEvent, ProposalRecord
 
@@ -38,9 +38,10 @@ DATA_LIMITS = [
     "text itself was written by the Investigator agent."),
     "- The diagnosis has no timestamp, so it is shown outside the timeline.",
     ("- The API checked that cited evidence exists when the diagnosis was stored. "
-    "Whether the verifier replayed each evidence is not recorded here."),
+        "The verifier's verdict is shown when it was recorded."),
     ("- Data is held in memory: the report reflects what the API has recorded "
     "since its last start."),
+    
 ]
 
 
@@ -207,7 +208,11 @@ def _ref(evidence_id: str, evidence: dict[str, Evidence]) -> str:
     return _code(evidence_id) + suffix
 
 
-def _diagnosis(diagnosis: Diagnosis | None, evidence: dict[str, Evidence]) -> list[str]:
+def _diagnosis(
+    diagnosis: Diagnosis | None,
+    evidence: dict[str, Evidence],
+    verification: VerificationResult | None,
+) -> list[str]:
     lines = ["## Diagnosis", ""]
     if diagnosis is None:
         return [*lines, "No diagnosis recorded."]
@@ -215,15 +220,22 @@ def _diagnosis(diagnosis: Diagnosis | None, evidence: dict[str, Evidence]) -> li
         f"- Root cause service: {_code(diagnosis.root_cause_service)}",
         f"- Confidence: {diagnosis.confidence}",
         f"- Summary: {_inline(diagnosis.root_cause_summary)}",
-        "",
-        "Claims and their evidence:",
-        "",
     ]
+    if verification is None:
+        lines.append("- Verification: not recorded")
+    else:
+        state = "passed" if verification.verified else "failed"
+        lines.append(f"- Verification: {state}")
+        if verification.details:
+            lines.append(f"- Verifier notes: {_inline(verification.details)}")
+        if verification.rejected_claims:
+            lines += ["", "Claims rejected by the verifier:", ""]
+            lines += [f"- {_inline(claim)}" for claim in verification.rejected_claims]
+    lines += ["", "Claims and their evidence:", ""]
     for number, claim in enumerate(diagnosis.claims, start=1):
         refs = ", ".join(_ref(e, evidence) for e in claim.evidence_ids)
         lines.append(f"{number}. {_inline(claim.statement)} (evidence: {refs})")
     return lines
-
 
 def _evidence_section(cited: list[str], evidence: dict[str, Evidence]) -> list[str]:
     lines = ["## Evidence", ""]
@@ -299,6 +311,7 @@ def build_incident_report(
     records: list[ProposalRecord],
     audit: list[AuditEvent],
     now: datetime | None = None,
+    verification: VerificationResult | None = None,
 ) -> str:
     linked = _linked(incident, records)
     cited = _cited_ids(diagnosis, linked)
@@ -312,7 +325,7 @@ def build_incident_report(
         _summary(incident, diagnosis, linked),
         _causes(incident),
         _timeline(incident, cited, evidence, linked, audit),
-        _diagnosis(diagnosis, evidence),
+        _diagnosis(diagnosis, evidence, verification),
         _evidence_section(cited, evidence),
         _actions(linked),
         DATA_LIMITS,
