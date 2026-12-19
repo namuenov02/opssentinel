@@ -28,7 +28,7 @@ from opssentinel.agents.react import parse_output, run_react
 from opssentinel.agents.rules import ProposalDraft, rules_text
 from opssentinel.agents.toolbox import Toolbox
 from opssentinel.config import Settings
-from opssentinel.contracts import ActionProposal, Diagnosis
+from opssentinel.contracts import ActionProposal, Diagnosis, VerificationResult
 from opssentinel.investigator.prompts import INVESTIGATOR, InvestigatorOutput
 from opssentinel.planner.prompts import PLANNER, PlannerOutput
 from opssentinel.verifier.verifier import verify
@@ -126,7 +126,14 @@ def build_graph(deps: Deps):
 
     def publish(state: State) -> dict:
         if deps.api is not None:
-            deps.api.post_diagnosis(Diagnosis.model_validate(state["diagnosis"]))
+            diagnosis = Diagnosis.model_validate(state["diagnosis"])
+            deps.api.post_diagnosis(diagnosis)
+            if state.get("verification"):
+                # Le diagnostic est publié d'abord : l'API refuse un verdict sans diagnostic.
+                deps.api.post_verification(
+                    diagnosis.incident_id,
+                    VerificationResult.model_validate(state["verification"]),
+                )
         return {"status": "diagnosed"}
 
     def plan(state: State) -> dict:

@@ -7,6 +7,8 @@ affiche le tout dans l'interface /ui, où l'humain approuve ou rejette (BF-09).
 
 from __future__ import annotations
 
+from urllib.parse import quote
+
 import httpx
 from pydantic import BaseModel
 
@@ -16,6 +18,7 @@ from opssentinel.contracts import (
     Evidence,
     Incident,
     RiskAlert,
+    VerificationResult,
 )
 
 
@@ -48,6 +51,10 @@ class OpsApi:
     def post_diagnosis(self, diagnosis: Diagnosis) -> dict:
         return self._post("/diagnoses", diagnosis)
 
+    def post_verification(self, incident_id: str, result: VerificationResult) -> dict:
+        """Verdict du vérificateur pour un diagnostic déjà publié (une seule fois par incident)."""
+        return self._post(f"/diagnoses/{quote(incident_id, safe='')}/verification", result)
+    
     def post_proposal(self, proposal: ActionProposal) -> dict:
         """Renvoie l'enregistrement : status 'pending' (garde-fou OK) ou 'blocked' (+ raisons)."""
         return self._post("/proposals", proposal)
