@@ -66,7 +66,7 @@ src/opssentinel/
 config/           Configuration files (allowed actions, runbooks, data sources)
 deploy/           Docker Compose files (observability stack, test environment)
 tests/            Automated tests
-docs/             Documentatio
+docs/             Documentation
 ```
 
 ## Team workflow
@@ -115,8 +115,7 @@ docker compose ps
 | Service | URL |
 |---|---|
 | Prometheus | http://localhost:9090 |
-| Grafana | http://localhost:3000 |
-| Loki | http://localhost:3100/ready |
+| cAdvisor | see the port published in `deploy/observability/docker-compose.yml` |
 
 Stop everything with `docker compose down`.
 
@@ -125,8 +124,29 @@ Stop everything with `docker compose down`.
 ```bash
 uv run uvicorn opssentinel.api.app:app --reload
 ```
+
 Open http://127.0.0.1:8000/docs for the interactive page (submit, approve and reject proposals).
 Load demo data with `uv run python scripts/seed_demo.py`, then open http://127.0.0.1:8000.
+
+| Endpoint | Description |
+|---|---|
+| `GET /health` | Health check |
+| `POST /proposals` | Submit an `ActionProposal`; the guardrail returns it as `pending` (with its dry-run command) or `blocked` |
+| `GET /proposals` | List proposals (`?status=pending`) |
+| `GET /proposals/{id}` | One proposal with its guardrail result |
+| `POST /proposals/{id}/approve` | Human approval (the guardrail is checked again) |
+| `POST /proposals/{id}/reject` | Human rejection with a reason |
+| `POST /proposals/{id}/execute` | Run an approved proposal through the actuator (dry-run unless `ACTUATOR_DRY_RUN=false`); stores the `ActionResult` |
+| `GET /audit` | Log of every submission, block, approval and rejection |
+| `GET /` or `/ui` | Web interface (proposals, incidents, alerts, diagnoses, audit) |
+| `POST /incidents`, `GET /incidents` | Incidents produced by Sentinel |
+| `POST /alerts`, `GET /alerts` | Risk alerts produced by Oracle |
+| `POST /evidence`, `GET /evidence/{id}` | Evidence collected by ops-mcp |
+| `POST /diagnoses`, `GET /diagnoses` | Diagnoses produced by the Investigator (cited evidence must exist) |
+| `POST /diagnoses/{incident_id}/verification`, `GET ...` | Verdict of the verifier for a diagnosis (stored once; shown in the UI and in the report) |
+| `GET /incidents/{id}/report` | Incident report in Markdown (summary, timeline, diagnosis, evidence, actions), built only from recorded data |
+
+The API is local only (no authentication yet): keep it on `127.0.0.1`.
 
 ## Running with Docker
 
@@ -160,25 +180,6 @@ uv run python scripts/demo_cerveaux.py --injection        # security test with p
 ```
 
 Then open http://127.0.0.1:8000, enter your name, and approve or reject the proposals.
-
-| Endpoint | Description |
-|---|---|
-| `GET /health` | Health check |
-| `POST /proposals` | Submit an `ActionProposal`; the guardrail returns it as `pending` (with its dry-run command) or `blocked` |
-| `GET /proposals` | List proposals (`?status=pending`) |
-| `GET /proposals/{id}` | One proposal with its guardrail result |
-| `POST /proposals/{id}/approve` | Human approval (the guardrail is checked again) |
-| `POST /proposals/{id}/reject` | Human rejection with a reason |
-| `GET /audit` | Log of every submission, block, approval and rejection |
-| `POST /proposals/{id}/execute` | Run an approved proposal through the actuator (dry-run unless `ACTUATOR_DRY_RUN=false`); stores the `ActionResult` |
-| `GET /` or `/ui` | Web interface (proposals, incidents, alerts, diagnoses, audit) |
-| `POST /incidents`, `GET /incidents` | Incidents produced by Sentinel |
-| `POST /alerts`, `GET /alerts` | Risk alerts produced by Oracle |
-| `POST /evidence`, `GET /evidence/{id}` | Evidence collected by ops-mcp |
-| `POST /diagnoses`, `GET /diagnoses` | Diagnoses produced by the Investigator (cited evidence must exist) |
-| `GET /incidents/{id}/report` | Incident report in Markdown (summary, timeline, diagnosis, evidence, actions), built only from recorded data |
-
-The API is local only (no authentication yet): keep it on `127.0.0.1`.
 
 ## Generic test: WordPress and MySQL
 
@@ -234,16 +235,16 @@ docker stats                  # live resource usage
 ## Contributions
 
 ### Mohammed Amine BELLAR (Repo, quality and security)
-  
+
 **Development environment**
 - Set up Ubuntu on WSL2 with Docker Engine and Docker Compose, `uv`, Python 3.12 and Git.
 - Configured WSL resources (`.wslconfig`) to run the observability stack and the test environment.
 - Set up GitHub CLI authentication for the team workflow.
 - Dockerfile and Docker Compose for one-command startup: multi-stage image, non-root user, healthcheck, localhost-only port, dry-run by default; real execution only through a separate override file.
 - Persistence in SQLite (proposals, decisions, results, audit journal, incidents, alerts, evidence, diagnoses), with a Docker volume. An action is saved as `executing` before it runs, so a crash can never lead to a second execution.
-- Evaluation of the validation and execution loop: 26 replayable scenarios with a results table; it found and fixed a guardrail flaw (a target ending in a newline was accepted).
-- Generic test configuration (WordPress + MySQL): test stack, allowed actions and recovery checks as configuration only, plus a test that no service name is hard-coded in the source.
 - Hourly execution limits are rebuilt from the stored results at startup, so restarting the API cannot reset a safety limit (an execution interrupted by a crash counts as having run).
+- Evaluation of the validation and execution loop: 27 replayable scenarios with a results table; it found and fixed a guardrail flaw (a target ending in a newline was accepted).
+- Generic test configuration (WordPress + MySQL): test stack, allowed actions and recovery checks as configuration only, plus a test that no service name is hard-coded in the source.
 
 **Repository and quality**
 - Created the project structure under `src/opssentinel/` (one package per agent/component), plus `config/`, `deploy/`, `tests/` and `docs/`.
@@ -272,11 +273,14 @@ docker stats                  # live resource usage
 - Web interface (BF-12): one page with tabs for proposals, incidents, alerts, diagnoses (with expandable evidence) and the audit log, with approve / reject / execute buttons.
 - Endpoints for the other agents to push incidents, alerts, evidence and diagnoses; a diagnosis is refused if it cites evidence that doesn't exist.
 - Incident report (BF-11): `GET /incidents/{id}/report` builds a Markdown report (timeline, diagnosis with its evidence, actions, approval and recovery result) by code from recorded data only, with escaped untrusted text; viewable and downloadable from the Incidents tab.
+- Verifier verdict (`POST /diagnoses/{incident_id}/verification`): stored once per diagnosis, shown in the Diagnoses tab and in the incident report, with the claims the verifier rejected.
 
 **Actuator** (`src/opssentinel/actuator/`)
 - The only component allowed to execute commands (BF-10): it re-runs the guardrail before every execution and counts every attempt against the hourly limit.
 - Dry-run by default (`ACTUATOR_DRY_RUN=true`); commands run with `shell=False`, with a timeout and truncated output.
 - Produces the `ActionResult` and runs a pluggable recovery check, whose failure never hides the action result.
+- Automated tests in `tests/test_actuator.py`.
+- Recovery check (BF-10): after a real execution, the actuator asks Prometheus whether the service is healthy again and requires several consecutive healthy answers. The PromQL query per action lives in `config/recovery_checks.yaml`; it is skipped in dry-run.
 
 ### Abderrahman AMMAR EL IDRISSI (Detection, forecasting and LLM agents)
 
@@ -316,8 +320,6 @@ docker stats                  # live resource usage
 
 **Tests**
 - `tests/test_brains_agents.py`, `test_brains_docker_api.py`, `test_brains_mcp.py`, `test_brains_oracle.py` and `test_brains_sentinel.py`.
-- Automated tests in `tests/test_actuator.py`.
-- Recovery check (BF-10): after a real execution, the actuator asks Prometheus whether the service is healthy again and requires several consecutive healthy answers. The PromQL query per action lives in `config/recovery_checks.yaml`; it is skipped in dry-run.
 
 ### Aymane KAFIF (Observability, first Sentinel and Oracle, demo)
 
