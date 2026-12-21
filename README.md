@@ -337,3 +337,10 @@ docker stats                  # live resource usage
 
 **Demo script** (`scripts/envoyer_demo.py`)
 - Sends an alert and an incident produced by Sentinel and Oracle to the team API.
+
+**Oracle on real metrics** (`scripts/oracle_reel.py`)
+- Reads the memory of a container from Prometheus over the last 10 minutes and gives it to Oracle, which predicts when a threshold will be reached.
+
+**Real dataset** (`data/donnees_reelles.csv`, `scripts/charge_reelle.sh`, `scripts/exporter_donnees.py`, `scripts/analyse_reelle.py`)
+- Real metrics (CPU, memory, network) of the WordPress and MySQL test stack, every 15 seconds: 146 rows, 6 columns, with 4 labelled phases (calm, traffic spike, database outage, return to calm).
+- The analysis applies Sentinel's robust z-score (and, for information, the Isolation Forest). The traffic spike and the effect of the outage on the website are detected. One false alarm remains: MySQL memory stays high after the load.
