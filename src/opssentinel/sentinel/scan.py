@@ -20,7 +20,7 @@ from datetime import datetime, timedelta
 from opssentinel.adapters import docker_api
 from opssentinel.config import Settings
 from opssentinel.contracts import Incident, ProbableCause
-from opssentinel.sentinel.detectors import robust_z
+from opssentinel.sentinel.detectors import metric_score, robust_z
 from opssentinel.sentinel.rca import group_services, rank_causes
 
 EVENT_SCORE = {"oom": 10.0, "die": 8.0, "kill": 6.0, "restart": 6.0, "pause": 6.0, "stop": 5.0,
@@ -56,7 +56,8 @@ class Sentinel:
                 series = frame[service].dropna()
                 if len(series) <= recent_points + 5:
                     continue
-                z = robust_z(series.iloc[:-recent_points], series.iloc[-recent_points:], spec.min_scale)
+                z = metric_score(d.method, series.iloc[:-recent_points], series.iloc[-recent_points:],
+                                 spec.min_scale)
                 score = abs(z) if spec.direction == "both" else z
                 if score >= d.z_threshold:
                     signals.append(Signal(service, "metric", name, round(score, 2)))
@@ -77,7 +78,7 @@ class Sentinel:
             series = frame[service]
             recent = series.iloc[-recent_points:]
             z = robust_z(series.iloc[:-recent_points], recent, min_scale=1.0)  # ≥ 1 erreur/min d'écart
-            if z >= d.z_threshold and recent.mean() >= 1:
+            if z >= d.log_z_threshold and recent.mean() >= 1:
                 signals.append(Signal(service, "log", "errors", round(z, 2)))
         return signals
 

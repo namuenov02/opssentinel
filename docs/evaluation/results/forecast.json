@@ -1,0 +1,180 @@
+{
+  "nab_commit": "ea702d75cc2258d9d7dd35ca8e5e2539d71f3140",
+  "series": 17,
+  "horizon_steps": 24,
+  "train_points": 1008,
+  "season": 288,
+  "summary": {
+    "persistence": {
+      "mase_mean": 1.4385504313191098,
+      "mase_median": 0.7712185980171409,
+      "mase_series_mean": 1.364840554791124,
+      "beats_seasonal_naive": 0.53125,
+      "ms_per_forecast": 0.010701715902944836,
+      "forecasts": 352
+    },
+    "seasonal_naive": {
+      "mase_mean": 2.061084835128525,
+      "mase_median": 0.8586597938851951,
+      "mase_series_mean": 2.0846161231939417,
+      "beats_seasonal_naive": 0.0,
+      "ms_per_forecast": 0.007980786930710854,
+      "forecasts": 352
+    },
+    "linear_trend": {
+      "mase_mean": 1.407002493620436,
+      "mase_median": 0.7498806815345764,
+      "mase_series_mean": 1.3804452784985513,
+      "beats_seasonal_naive": 0.5795454545454546,
+      "ms_per_forecast": 0.1850785539778082,
+      "forecasts": 352
+    },
+    "ridge": {
+      "mase_mean": 1.2607914161567384,
+      "mase_median": 0.6965248503413181,
+      "mase_series_mean": 1.199098623202774,
+      "beats_seasonal_naive": 0.5795454545454546,
+      "ms_per_forecast": 7.325906801131443,
+      "forecasts": 352
+    },
+    "svr": {
+      "mase_mean": 4.4507752161063046,
+      "mase_median": 1.1773497748911548,
+      "mase_series_mean": 3.9838391193030804,
+      "beats_seasonal_naive": 0.4005681818181818,
+      "ms_per_forecast": 25.23742231534049,
+      "forecasts": 352
+    },
+    "random_forest": {
+      "mase_mean": 4.900148936991971,
+      "mase_median": 2.1919005462382457,
+      "mase_series_mean": 4.555934762831792,
+      "beats_seasonal_naive": 0.2215909090909091,
+      "ms_per_forecast": 294.786840690336,
+      "forecasts": 352
+    },
+    "lightgbm": {
+      "mase_mean": 5.8998522683059775,
+      "mase_median": 2.356567051521008,
+      "mase_series_mean": 5.499807811141133,
+      "beats_seasonal_naive": 0.20454545454545456,
+      "ms_per_forecast": 41.47263430113151,
+      "forecasts": 352
+    }
+  },
+  "bootstrap": {
+    "persistence": {
+      "mase_ci95": [
+        1.0727261940441646,
+        1.660169942800019
+      ],
+      "beats": {
+        "seasonal_naive": 0.998,
+        "linear_trend": 0.5175,
+        "ridge": 0.0,
+        "svr": 0.998,
+        "random_forest": 1.0,
+        "lightgbm": 1.0
+      }
+    },
+    "seasonal_naive": {
+      "mase_ci95": [
+        1.5517540674588814,
+        2.624684991083156
+      ],
+      "beats": {
+        "persistence": 0.002,
+        "linear_trend": 0.0025,
+        "ridge": 0.0,
+        "svr": 0.889,
+        "random_forest": 0.9895,
+        "lightgbm": 0.9965
+      }
+    },
+    "linear_trend": {
+      "mase_ci95": [
+        1.0321637734423181,
+        1.7691144157594385
+      ],
+      "beats": {
+        "persistence": 0.4825,
+        "seasonal_naive": 0.9975,
+        "ridge": 0.0425,
+        "svr": 0.995,
+        "random_forest": 1.0,
+        "lightgbm": 1.0
+      }
+    },
+    "ridge": {
+      "mase_ci95": [
+        0.9030766178904102,
+        1.5159092375499015
+      ],
+      "beats": {
+        "persistence": 1.0,
+        "seasonal_naive": 1.0,
+        "linear_trend": 0.9575,
+        "svr": 1.0,
+        "random_forest": 1.0,
+        "lightgbm": 1.0
+      }
+    },
+    "svr": {
+      "mase_ci95": [
+        1.4526626499385684,
+        7.442559763640927
+      ],
+      "beats": {
+        "persistence": 0.002,
+        "seasonal_naive": 0.111,
+        "linear_trend": 0.005,
+        "ridge": 0.0,
+        "random_forest": 0.7505,
+        "lightgbm": 0.9105
+      }
+    },
+    "random_forest": {
+      "mase_ci95": [
+        2.5809518549836814,
+        6.855409965055588
+      ],
+      "beats": {
+        "persistence": 0.0,
+        "seasonal_naive": 0.0105,
+        "linear_trend": 0.0,
+        "ridge": 0.0,
+        "svr": 0.2495,
+        "lightgbm": 0.9675
+      }
+    },
+    "lightgbm": {
+      "mase_ci95": [
+        3.101399059300839,
+        8.305642046192544
+      ],
+      "beats": {
+        "persistence": 0.0,
+        "seasonal_naive": 0.0035,
+        "linear_trend": 0.0,
+        "ridge": 0.0,
+        "svr": 0.0895,
+        "random_forest": 0.0325
+      }
+    }
+  },
+  "chosen": "ridge",
+  "coverage": {
+    "model": "ridge",
+    "level": 80,
+    "calibration_windows": 15,
+    "mean": 0.8134469696969698,
+    "per_series_min": 0.742063492063492,
+    "relative_width_mean": 4.290334089186576,
+    "forecasts": 352
+  },
+  "coverage_by_calibration_windows": {
+    "3": 0.7417140151515152,
+    "8": 0.7720170454545454,
+    "15": 0.8134469696969698
+  }
+}
