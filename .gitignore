@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# OpsSentinel : données locales, jamais versionnées
+data/*.db
+data/*.db-*
+data/external/
+labs/wordpress/runs/
