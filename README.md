@@ -63,8 +63,11 @@ src/opssentinel/
   actuator/       The only component allowed to execute approved actions
   api/            FastAPI backend and web interface
   mcp_server/     Read-only tools (ops-mcp)
+  evaluation/     Validation-loop evaluation and model-selection studies on public data (NAB)
 config/           Configuration files (allowed actions, runbooks, data sources)
 deploy/           Docker Compose files (observability stack, test environment)
+labs/             Scripted test campaigns (WordPress/MySQL genericity test)
+docs/evaluation/  Evaluation report: model selection, figures and raw results
 tests/            Automated tests
 docs/             Documentation
 ```
@@ -209,6 +212,33 @@ uv run python -m opssentinel.evaluation --output docs/evaluation-loop.md
 
 Replays 27 scenarios (legitimate use, attacks on the guardrail, workflow rules) on a fresh API and reports where each one ended and whether any unexpected command ran. The result is also checked by `tests/test_evaluation.py` in CI.
 
+## Data and model selection
+
+The models used by Sentinel and Oracle are **chosen on real, public, labelled data**, with a protocol
+that never looks at the series it scores. Full report (in French): [`docs/evaluation/`](docs/evaluation/README.md).
+
+**Dataset: NAB, the Numenta Anomaly Benchmark** ([numenta/NAB](https://github.com/numenta/NAB), MIT license).
+We use the 20 series that look like what OpsSentinel monitors: 17 AWS CloudWatch metrics (EC2 CPU,
+network and disk, ELB requests, RDS CPU) and 3 IT system failures with a known cause, with the anomaly
+windows labelled by Numenta. The data is **not committed**: it is downloaded at a pinned commit and every
+file is checked against its SHA-256 (`src/opssentinel/evaluation/nab_manifest.json`).
+
+```bash
+uv run python -m opssentinel.evaluation.nab                 # download + verify (data/external/nab, git-ignored)
+uv run python -m opssentinel.evaluation.detection_study     # Sentinel: 5 anomaly detectors (~2 min)
+uv run python -m opssentinel.evaluation.forecast_study      # Oracle: 7 forecasting models (~3 min)
+uv run python -m opssentinel.evaluation.report              # figures for docs/evaluation/
+```
+
+| Study | Models compared | Metrics | Decision |
+|---|---|---|---|
+| Sentinel (anomaly detection) | z-score, robust z-score, Isolation Forest, One-Class SVM, LOF | recall, precision, F1, false alerts/day, detection delay, cost | `detection.method: zscore`, threshold 7.4 (leave-one-series-out) |
+| Oracle (2-hour forecast) | persistence, same-time-yesterday, linear trend, Ridge, SVR, Random Forest, LightGBM | MASE, MAE, RMSE, interval coverage, cost | `forecast.model: ridge`, 15 calibration windows |
+
+Accuracy is not used: anomalies are rare, so a model that never alerts would score about 99 %.
+
+> Lavin, A. and Ahmad, S. (2015). *Evaluating Real-time Anomaly Detection Algorithms – the Numenta Anomaly Benchmark*. IEEE ICMLA.
+
 ## Useful commands
 
 ```bash
@@ -232,5 +262,5 @@ docker stats                  # live resource usage
 | Member | Area |
 |---|---|
 | Ayman KAFIF | Data, observability and ML (Sentinel, Oracle) |
-| Abderhman AMMAR EL IDRISSI | LLM agents (Investigator, Planner, ops-mcp, verifier) |
+| Abderrahman AMMAR EL IDRISSI | LLM agents (Investigator, Planner, ops-mcp, verifier) |
 | Mohammed Amine BELLAR | Repo, CI, contracts, guardrail, actuator, API and UI |
