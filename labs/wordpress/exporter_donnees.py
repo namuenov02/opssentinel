@@ -1,9 +1,17 @@
+"""Exporte les métriques d'une campagne WordPress depuis Prometheus, avec la phase de chaque instant.
+
+Usage : uv run python labs/wordpress/exporter_donnees.py labs/wordpress/runs/<campagne>
+"""
+
 import csv
 import os
+import sys
+from pathlib import Path
 
 import httpx
 
-PROM = "http://127.0.0.1:9090/api/v1/query_range"
+RUN = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(".")
+PROM = os.environ.get("PROMETHEUS_URL", "http://127.0.0.1:9090").rstrip("/") + "/api/v1/query_range"
 REQUETES = {
     "cpu": 'sum by (name) (rate(container_cpu_usage_seconds_total{name=~"wp-web|wp-db"}[1m]))',
     "memoire_mo": 'sum by (name) (container_memory_working_set_bytes{name=~"wp-web|wp-db"}) / 1048576',
@@ -11,7 +19,7 @@ REQUETES = {
 }
 
 phases = []
-with open(os.path.expanduser("~/phases.txt")) as f:
+with open(RUN / "phases.txt") as f:
     for ligne in f:
         t, nom = ligne.split()
         phases.append((int(t), nom))
@@ -35,7 +43,7 @@ for colonne, requete in REQUETES.items():
             ligne = lignes.setdefault((int(t), service), {})
             ligne[colonne] = round(float(v), 4)
 
-sortie = os.path.expanduser("~/donnees_reelles.csv")
+sortie = RUN / "metriques.csv"
 with open(sortie, "w", newline="") as f:
     w = csv.writer(f, lineterminator="\n")
     w.writerow(["temps", "service", "cpu", "memoire_mo", "reseau_octets_s", "phase"])
