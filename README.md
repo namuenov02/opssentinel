@@ -116,6 +116,9 @@ docker compose ps
 |---|---|
 | Prometheus | http://localhost:9090 |
 | cAdvisor | see the port published in `deploy/observability/docker-compose.yml` |
+| Loki (logs, collected by Alloy) | http://localhost:3100/ready |
+
+Set `LOKI_URL=http://localhost:3100` so that Sentinel reads the logs.
 
 Stop everything with `docker compose down`.
 
