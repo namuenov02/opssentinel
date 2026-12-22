@@ -33,6 +33,7 @@ detection:
   recent_minutes: 3
   step_seconds: 15
   z_threshold: 4.0
+  error_regex: '(?i)(error|exception|fatal|panic|timeout|refused)|HTTP/[0-9.]+" 5[0-9]{2} '  # mots d'erreur + reponses HTTP 5xx
   cooldown_minutes: 15
 
 forecast:
