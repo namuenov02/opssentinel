@@ -55,7 +55,9 @@ class Detection(BaseModel):
     window_minutes: int = 30  # historique utilisé comme référence « normale »
     recent_minutes: int = 3  # fenêtre jugée (les dernières minutes)
     step_seconds: int = 15
-    z_threshold: float = 4.0
+    method: Literal["zscore", "robust_z"] = "zscore"  # choisi par l'étude NAB (detection_study)
+    z_threshold: float = 7.4  # seuil des métriques, réglé par validation croisée sur NAB
+    log_z_threshold: float = 4.0  # seuil du taux d'erreurs dans les logs (z robuste, hors étude NAB)
     error_regex: str = "(?i)(error|exception|fatal|panic|timeout|refused)"
     group_hops: int = 2  # deux services anormaux à ≤ 2 sauts = même incident
     cooldown_minutes: int = 15
@@ -81,6 +83,8 @@ class Forecast(BaseModel):
     history_minutes: int = 360
     step_seconds: int = 60
     season_steps: int = 60  # nombre de pas dans un cycle de trafic (labo : 60 ; production : 1440)
+    model: Literal["ridge", "lightgbm", "random_forest", "svr"] = "ridge"  # choisi par l'étude (forecast_study)
+    calibration_windows: int = 15  # fenêtres de calibration de la fourchette conforme
     resources: list[ResourceSpec] = Field(default_factory=list)
 
 
