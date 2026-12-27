@@ -2,7 +2,14 @@
 
 - seasonal_naive : baseline « comme la veille à la même heure » (exigée par le cahier) ;
 - linear_trend   : baseline « la tendance continue » (l'idée de la v1 d'Aymane, oracle/forecast.py) ;
-- lgbm_forecast  : LightGBM sur les VARIATIONS, avec intervalle conforme (fourchette d'incertitude).
+- ml_forecast    : un régresseur (LightGBM, Random Forest, SVR ou Ridge) appris sur les VARIATIONS,
+                   prévision récursive et intervalle conforme (fourchette d'incertitude) ;
+- lgbm_forecast  : ml_forecast avec LightGBM (nom historique, gardé pour compatibilité).
+
+Le régresseur utilisé en production est choisi par l'étude comparative
+(opssentinel.evaluation.forecast_study, sur les séries réelles AWS de NAB) et réglé
+dans config/opssentinel.yaml (forecast.model). Tous les régresseurs passent par
+EXACTEMENT le même pipeline : seule la famille de modèle change.
 
 Pourquoi pas mlforecast comme dans le guide ? mlforecast exige pandas < 3, alors que
 le dépôt de l'équipe est verrouillé sur pandas 3.1. On écrit donc la même méthode
@@ -17,11 +24,31 @@ vues. On lui fait donc prédire les VARIATIONS (y[t] - y[t-1]), pas le niveau.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
+from sklearn.compose import TransformedTargetRegressor
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.linear_model import Ridge
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVR
 
 MIN_TRAIN = 30  # points minimum pour entraîner
+
+# Les régresseurs comparés. Ridge et SVR ont besoin de données centrées-réduites ; le SVR a aussi
+# besoin d'une cible réduite (son epsilon et son C sont exprimés dans l'unité de la cible).
+REGRESSORS: dict[str, Callable[[], object]] = {
+    "lightgbm": lambda: lgb.LGBMRegressor(n_estimators=150, learning_rate=0.05, num_leaves=15,
+                                          min_child_samples=10, verbose=-1, random_state=0, n_jobs=1),
+    "random_forest": lambda: RandomForestRegressor(n_estimators=100, min_samples_leaf=5,
+                                                   random_state=0, n_jobs=1),
+    "svr": lambda: TransformedTargetRegressor(regressor=make_pipeline(StandardScaler(), SVR(C=1.0, epsilon=0.1)),
+                                              transformer=StandardScaler()),
+    "ridge": lambda: make_pipeline(StandardScaler(), Ridge(alpha=1.0)),
+}
 
 
 def seasonal_naive(y: np.ndarray, season: int, h: int) -> np.ndarray:
@@ -42,20 +69,19 @@ def _usable(lags: list[int], n_diff: int) -> list[int]:
     return [k for k in lags if k < n_diff - 20] or [1]
 
 
-def _fit(d: np.ndarray, lags: list[int]) -> lgb.LGBMRegressor:
+def _fit(d: np.ndarray, lags: list[int], regressor: str = "lightgbm"):
     """Apprend « variation suivante = f(variations passées) ».
 
     Ligne t de X = [d[t-1], d[t-2], ...] ; cible = d[t].
     """
     top = max(lags)
     x = np.column_stack([d[top - k: len(d) - k] for k in lags])
-    model = lgb.LGBMRegressor(n_estimators=150, learning_rate=0.05, num_leaves=15,
-                              min_child_samples=10, verbose=-1, random_state=0)
+    model = REGRESSORS[regressor]()
     model.fit(x, d[top:])
     return model
 
 
-def _path(model: lgb.LGBMRegressor, y: np.ndarray, lags: list[int], h: int) -> np.ndarray:
+def _path(model, y: np.ndarray, lags: list[int], h: int) -> np.ndarray:
     """Prévision récursive : chaque variation prédite devient un retard pour la suivante."""
     hist = list(np.diff(y))
     steps = []
@@ -66,16 +92,18 @@ def _path(model: lgb.LGBMRegressor, y: np.ndarray, lags: list[int], h: int) -> n
     return y[-1] + np.cumsum(steps)  # on revient au niveau : dernier point + variations cumulées
 
 
-def lgbm_forecast(y: np.ndarray, h: int, level: int = 80, season: int | None = None) -> pd.DataFrame:
+def ml_forecast(y: np.ndarray, h: int, level: int = 80, season: int | None = None,
+                regressor: str = "lightgbm", calibration_windows: int = 3) -> pd.DataFrame:
     """Renvoie un DataFrame : colonnes mean, lo, hi (h lignes).
 
     Intervalle conforme : on « rejoue » la prévision sur les n_windows dernières fenêtres
     de h points (on connaît la vérité), on mesure l'erreur à chaque pas d'horizon, et la
     demi-largeur de la fourchette au pas i est le quantile `level` de ces erreurs.
-    Il faut donc au moins n_windows × h points d'historique (1 à 3 fenêtres selon l'historique).
+    Il faut donc au moins n_windows × h points d'historique (de 1 à calibration_windows fenêtres).
+    Plus de fenêtres = une fourchette mieux calibrée, mais plus de calculs (un modèle par fenêtre).
     """
     y = np.asarray(y, dtype=float)
-    n_windows = min(3, (len(y) - MIN_TRAIN) // h)
+    n_windows = min(calibration_windows, (len(y) - MIN_TRAIN) // h)
     if n_windows < 1:
         raise ValueError(f"historique trop court ({len(y)} points) pour un horizon de {h} pas")
     lags = [1, 2, 3, 12] + ([season] if season and len(y) > 3 * season else [])
@@ -84,11 +112,24 @@ def lgbm_forecast(y: np.ndarray, h: int, level: int = 80, season: int | None = N
         cut = len(y) - w * h
         train = y[:cut]
         used = _usable(lags, len(train) - 1)
-        errors.append(np.abs(y[cut: cut + h] - _path(_fit(np.diff(train), used), train, used, h)))
+        errors.append(np.abs(y[cut: cut + h] - _path(_fit(np.diff(train), used, regressor), train, used, h)))
     q = np.quantile(np.vstack(errors), level / 100, axis=0, method="higher")
     used = _usable(lags, len(y) - 1)
-    mean = _path(_fit(np.diff(y), used), y, used, h)
+    mean = _path(_fit(np.diff(y), used, regressor), y, used, h)
     return pd.DataFrame({"mean": mean, "lo": mean - q, "hi": mean + q})
+
+
+def point_forecast(y: np.ndarray, h: int, season: int | None = None, regressor: str = "lightgbm") -> np.ndarray:
+    """Prévision ponctuelle seule (sans intervalle) : sert à l'étude comparative, plus rapide."""
+    y = np.asarray(y, dtype=float)
+    lags = [1, 2, 3, 12] + ([season] if season and len(y) > 3 * season else [])
+    used = _usable(lags, len(y) - 1)
+    return _path(_fit(np.diff(y), used, regressor), y, used, h)
+
+
+def lgbm_forecast(y: np.ndarray, h: int, level: int = 80, season: int | None = None) -> pd.DataFrame:
+    """Compatibilité : ml_forecast avec LightGBM."""
+    return ml_forecast(y, h, level, season, regressor="lightgbm")
 
 
 def minutes_to_threshold(path: np.ndarray, threshold: float, step_minutes: float) -> float | None:

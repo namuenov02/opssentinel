@@ -16,9 +16,9 @@ import numpy as np
 from opssentinel.config import Settings
 from opssentinel.contracts import ForecastPoint, RiskAlert
 from opssentinel.oracle.forecasting import (
-    lgbm_forecast,
     linear_trend,
     minutes_to_threshold,
+    ml_forecast,
     should_alert,
 )
 
@@ -45,8 +45,9 @@ class Oracle:
                 threshold = limit * spec.threshold_ratio
                 if y[-1] >= threshold:
                     continue  # déjà saturé : ce n'est plus de l'anticipation, Sentinel s'en charge
-                if len(y) >= h + 30:  # assez d'historique pour LightGBM + intervalle conforme
-                    pred = lgbm_forecast(y, h, season=f.season_steps)
+                if len(y) >= h + 30:  # assez d'historique pour le modèle + intervalle conforme
+                    pred = ml_forecast(y, h, season=f.season_steps, regressor=f.model,
+                                       calibration_windows=f.calibration_windows)
                     mean, lo, hi = (pred[c].to_numpy() for c in ("mean", "lo", "hi"))
                 else:  # repli : tendance linéaire + bande qui s'élargit avec l'horizon
                     mean = linear_trend(y, h)

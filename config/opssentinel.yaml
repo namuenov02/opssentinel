@@ -32,7 +32,9 @@ detection:
   window_minutes: 30
   recent_minutes: 3
   step_seconds: 15
-  z_threshold: 4.0
+  method: zscore         # choisi par l'étude sur NAB (docs/evaluation) : meilleur F1, 0,3 fausse alerte/jour
+  z_threshold: 7.4       # seuil des métriques, réglé par validation croisée « leave-one-series-out » sur NAB
+  log_z_threshold: 4.0   # seuil du taux d'erreurs dans les logs
   error_regex: '(?i)(error|exception|fatal|panic|timeout|refused)|HTTP/[0-9.]+" 5[0-9]{2} '  # mots d'erreur + reponses HTTP 5xx
   cooldown_minutes: 15
 
@@ -42,6 +44,8 @@ forecast:
   history_minutes: 360
   step_seconds: 60
   season_steps: 60
+  model: ridge             # choisi par l'étude sur 17 séries réelles AWS (docs/evaluation) : meilleur MASE
+  calibration_windows: 15  # fourchette à 80 % bien calibrée (81 % observés) ; Ridge est assez rapide pour ça
   resources:
     - name: memory
       query: 'sum by ($SVC) (container_memory_working_set_bytes{container_label_com_docker_compose_project="$PROJECT"})'

@@ -1,9 +1,17 @@
 """Détection d'anomalies sur des séries temporelles (Sentinel, étape 3).
 
-Trois niveaux, du plus simple au plus riche :
 - fixed_threshold : la méthode de référence (« baseline ») à battre ;
-- robust_z        : écart à la normale mesuré avec médiane et MAD (résiste aux pics) ;
+- zscore          : écart à la normale mesuré avec moyenne et écart-type ;
+- robust_z        : écart à la normale mesuré avec médiane et MAD (résiste aux pics passés) ;
 - IsolationForestScorer : détection multivariée (plusieurs métriques à la fois).
+
+Quel score pour les MÉTRIQUES ? Décidé par l'étude comparative sur des données réelles
+annotées (opssentinel.evaluation.detection_study, NAB, 20 séries de serveurs) : le z-score
+classique a le meilleur F1 (0,54 contre 0,22 pour le z-score robuste) avec 0,3 fausse
+alerte par jour contre 8,9. Raison : sur des métriques en rafales (CPU, réseau, disque),
+les rafales FONT PARTIE du normal ; la MAD les ignore et sous-estime donc la variabilité
+normale, alors que l'écart-type la prend en compte. Le choix se règle dans
+config/opssentinel.yaml (detection.method).
 """
 
 from __future__ import annotations
@@ -18,6 +26,16 @@ MAD_TO_STD = 1.4826  # pour une loi normale, écart-type ≈ 1.4826 × MAD
 def fixed_threshold(recent: pd.Series, limit: float) -> bool:
     """Baseline : alerte si la moyenne récente dépasse une limite fixe."""
     return bool(recent.mean() > limit)
+
+
+def zscore(baseline: pd.Series, recent: pd.Series, min_scale: float = 0.0) -> float:
+    """Nombre d'écarts-types entre la moyenne récente et la moyenne de référence (signé)."""
+    baseline, recent = baseline.dropna(), recent.dropna()
+    if len(baseline) < 5 or recent.empty:
+        return 0.0
+    # Plancher min_scale (dans l'unité de la métrique) : une série plate ne fait pas exploser le score
+    scale = max(float(baseline.std()), min_scale, 1e-9)
+    return (float(recent.mean()) - float(baseline.mean())) / scale
 
 
 def robust_z(baseline: pd.Series, recent: pd.Series, min_scale: float = 0.0) -> float:
@@ -35,6 +53,14 @@ def robust_z(baseline: pd.Series, recent: pd.Series, min_scale: float = 0.0) -> 
     # Plancher = 1 % du niveau, ou min_scale (dans l'unité de la métrique) s'il est plus grand.
     scale = max(scale, 0.01 * abs(med), min_scale, 1e-9)
     return (float(recent.mean()) - med) / scale
+
+
+METRIC_SCORES = {"zscore": zscore, "robust_z": robust_z}
+
+
+def metric_score(method: str, baseline: pd.Series, recent: pd.Series, min_scale: float = 0.0) -> float:
+    """Score d'une métrique avec la méthode choisie dans la configuration."""
+    return METRIC_SCORES[method](baseline, recent, min_scale)
 
 
 def split_window(frame: pd.DataFrame, recent_points: int) -> tuple[pd.DataFrame, pd.DataFrame]:
