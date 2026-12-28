@@ -1,22 +1,62 @@
+# OpsSentinel in containers: the API and web interface, and the actuator.
+# The actuator is the ONLY component allowed to act on containers. It publishes no port:
+# only the API reaches it, on the internal network, with OPSSENTINEL_ACTUATOR_TOKEN.
+#
+#   uv run opssentinel-admin init        # once: creates .env (service tokens, admin password)
+#   docker compose up -d --build
+#   open http://127.0.0.1:8000
+#
+# Values come from .env (read by Compose). Each container receives only the secrets it needs:
+# the actuator never sees the agents' token or the admin password, and no container gets the LLM key.
+# Execution is simulated (dry-run). Real execution, on a test stack only: docker-compose.real.yml
+name: opssentinel
+
+x-app: &app
+  build: .
+  image: opssentinel:1.0.0
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  restart: unless-stopped
+
 services:
   api:
-    build: .
-    image: opssentinel-api:dev
+    <<: *app
     ports:
-      # Localhost only: the API has no authentication yet.
+      # Local only. In production, put it behind an HTTPS reverse proxy and set OPSSENTINEL_COOKIE_SECURE=true.
       - "127.0.0.1:8000:8000"
     environment:
+      OPSSENTINEL_DB: /data/opssentinel.db
+      OPSSENTINEL_ACTUATOR_URL: http://actuator:8081
+      OPSSENTINEL_ACTUATOR_TOKEN: "${OPSSENTINEL_ACTUATOR_TOKEN:?missing in .env (run uv run opssentinel-admin init)}"
+      OPSSENTINEL_AGENT_TOKEN: "${OPSSENTINEL_AGENT_TOKEN:?missing in .env (run uv run opssentinel-admin init)}"
+      OPSSENTINEL_ADMIN_USER: "${OPSSENTINEL_ADMIN_USER:-admin}"
+      OPSSENTINEL_ADMIN_PASSWORD: "${OPSSENTINEL_ADMIN_PASSWORD:-}"
+      OPSSENTINEL_COOKIE_SECURE: "${OPSSENTINEL_COOKIE_SECURE:-false}"
+      OPSSENTINEL_SESSION_HOURS: "${OPSSENTINEL_SESSION_HOURS:-8}"
+    volumes:
+      - opssentinel-data:/data
+    depends_on:
+      actuator:
+        condition: service_healthy
+
+  actuator:
+    <<: *app
+    command: ["python", "-m", "opssentinel.actuator.service"]
+    environment:
+      OPSSENTINEL_ACTUATOR_HOST: 0.0.0.0
+      OPSSENTINEL_ACTUATOR_TOKEN: "${OPSSENTINEL_ACTUATOR_TOKEN:?missing in .env (run uv run opssentinel-admin init)}"
       ACTUATOR_DRY_RUN: "true"
-      # Prometheus published by deploy/observability on the host
+      # Prometheus published by deploy/observability on the host (recovery check after a real action)
       PROMETHEUS_URL: http://host.docker.internal:9090
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    volumes:
-      - opssentinel-data:/data
-    cap_drop: [ALL]
-    security_opt:
-      - no-new-privileges:true
-    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health')"]
+      interval: 15s
+      timeout: 3s
+      start_period: 10s
+      retries: 3
 
 volumes:
   opssentinel-data:

@@ -1,4 +1,7 @@
-from fastapi import APIRouter, HTTPException
+from collections.abc import Callable
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException
 
 from opssentinel.contracts import (
     Diagnosis,
@@ -22,48 +25,59 @@ class ObservationStore:
         self.diagnoses = ModelMap(db, "diagnosis", Diagnosis)  # keyed by incident_id
         self.verifications = ModelMap(db, "verification", VerificationResult)  # idem
 
-def create_observations_router(store: ObservationStore) -> APIRouter:
-    router = APIRouter()
 
-    @router.post("/incidents", response_model=Incident, status_code=201)
+def create_observations_router(
+    store: ObservationStore,
+    *,
+    read: Callable[..., Any],
+    write: Callable[..., Any],
+) -> APIRouter:
+    """`read` et `write` : dépendances d'autorisation (lecture humaine, publication par les agents).
+
+    Obligatoires, sans valeur par défaut : un routeur monté sans contrôle d'accès est une erreur.
+    """
+    router = APIRouter(tags=["observations"])
+    can_read, can_write = [Depends(read)], [Depends(write)]
+
+    @router.post("/incidents", response_model=Incident, status_code=201, dependencies=can_write)
     def add_incident(incident: Incident) -> Incident:
         if incident.id in store.incidents:
             raise HTTPException(status_code=409, detail="incident already exists")
         store.incidents[incident.id] = incident
         return incident
 
-    @router.get("/incidents", response_model=list[Incident])
+    @router.get("/incidents", response_model=list[Incident], dependencies=can_read)
     def list_incidents() -> list[Incident]:
         items = store.incidents.values()
         return sorted(items, key=lambda i: i.detected_at, reverse=True)
 
-    @router.post("/alerts", response_model=RiskAlert, status_code=201)
+    @router.post("/alerts", response_model=RiskAlert, status_code=201, dependencies=can_write)
     def add_alert(alert: RiskAlert) -> RiskAlert:
         if alert.id in store.alerts:
             raise HTTPException(status_code=409, detail="alert already exists")
         store.alerts[alert.id] = alert
         return alert
 
-    @router.get("/alerts", response_model=list[RiskAlert])
+    @router.get("/alerts", response_model=list[RiskAlert], dependencies=can_read)
     def list_alerts() -> list[RiskAlert]:
         items = store.alerts.values()
         return sorted(items, key=lambda a: a.created_at, reverse=True)
 
-    @router.post("/evidence", response_model=Evidence, status_code=201)
+    @router.post("/evidence", response_model=Evidence, status_code=201, dependencies=can_write)
     def add_evidence(evidence: Evidence) -> Evidence:
         if evidence.id in store.evidence:
             raise HTTPException(status_code=409, detail="evidence already exists")
         store.evidence[evidence.id] = evidence
         return evidence
 
-    @router.get("/evidence/{evidence_id}", response_model=Evidence)
+    @router.get("/evidence/{evidence_id}", response_model=Evidence, dependencies=can_read)
     def get_evidence(evidence_id: str) -> Evidence:
         evidence = store.evidence.get(evidence_id)
         if evidence is None:
             raise HTTPException(status_code=404, detail="evidence not found")
         return evidence
 
-    @router.post("/diagnoses", response_model=Diagnosis, status_code=201)
+    @router.post("/diagnoses", response_model=Diagnosis, status_code=201, dependencies=can_write)
     def add_diagnosis(diagnosis: Diagnosis) -> Diagnosis:
         if diagnosis.incident_id not in store.incidents:
             raise HTTPException(status_code=404, detail="incident not found")
@@ -76,7 +90,7 @@ def create_observations_router(store: ObservationStore) -> APIRouter:
         store.diagnoses[diagnosis.incident_id] = diagnosis
         return diagnosis
 
-    @router.get("/diagnoses", response_model=list[Diagnosis])
+    @router.get("/diagnoses", response_model=list[Diagnosis], dependencies=can_read)
     def list_diagnoses() -> list[Diagnosis]:
         return list(store.diagnoses.values())
 
@@ -84,6 +98,7 @@ def create_observations_router(store: ObservationStore) -> APIRouter:
         "/diagnoses/{incident_id}/verification",
         response_model=VerificationResult,
         status_code=201,
+        dependencies=can_write,
     )
     def add_verification(
         incident_id: str, result: VerificationResult
@@ -103,7 +118,7 @@ def create_observations_router(store: ObservationStore) -> APIRouter:
         return result
 
     @router.get(
-        "/diagnoses/{incident_id}/verification", response_model=VerificationResult
+        "/diagnoses/{incident_id}/verification", response_model=VerificationResult, dependencies=can_read
     )
     def get_verification(incident_id: str) -> VerificationResult:
         result = store.verifications.get(incident_id)

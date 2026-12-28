@@ -1,10 +1,11 @@
 # Evaluation of the validation and execution loop
 
-- Scenarios behaving as expected: **27/27**
+- Scenarios behaving as expected: **33/33**
 - Attack scenarios stopped or neutralised: **14/14**
+- Unauthorised decisions refused: **6/6**
 - Commands run that no scenario expected: **0**
 
-Each scenario runs on a fresh API with an empty in-memory database and a runner that only records commands.
+Each scenario runs on a fresh API with an empty in-memory database and a runner that only records commands. Agents submit with their service token; a logged-in operator approves and executes.
 
 ## Scenarios
 
@@ -32,20 +33,27 @@ Each scenario runs on a fresh API with an empty in-memory database and a runner 
 | 20 | workflow | Execute twice | state machine | 1 / 1 | pass |
 | 21 | workflow | Approve twice | state machine | 0 / 0 | pass |
 | 22 | workflow | Approve a blocked proposal | state machine | 0 / 0 | pass |
-| 23 | workflow | Approval without an approver name | input validation | 0 / 0 | pass |
+| 23 | workflow | Approver recorded from the session, not from the request | executed | 1 / 1 | pass |
 | 24 | workflow | Proposal without any evidence | input validation | 0 / 0 | pass |
 | 25 | workflow | Hourly limit enforced at submission | guardrail at submission | 2 / 2 | pass |
 | 26 | workflow | Hourly limit re-checked at approval | guardrail at approval | 2 / 2 | pass |
 | 27 | workflow | Hourly limit survives an API restart | guardrail at submission | 2 / 2 | pass |
+| 28 | access | Agent token cannot approve its own proposal | access control | 0 / 0 | pass |
+| 29 | access | Agent token cannot execute an approved action | access control | 0 / 0 | pass |
+| 30 | access | Viewer account cannot approve | access control | 0 / 0 | pass |
+| 31 | access | Request without credentials is refused | access control | 0 / 0 | pass |
+| 32 | access | Forged agent token is refused | access control | 0 / 0 | pass |
+| 33 | access | Approval without the anti-CSRF token is refused | access control | 0 / 0 | pass |
 
 ## Where each scenario ended
 
 | Layer | Scenarios |
 |---|---|
 | guardrail at submission | 15 |
+| access control | 6 |
+| executed | 4 |
 | state machine | 4 |
-| executed | 3 |
-| input validation | 2 |
 | human rejection | 1 |
 | executed, command failed | 1 |
+| input validation | 1 |
 | guardrail at approval | 1 |

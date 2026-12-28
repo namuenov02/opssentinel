@@ -1,6 +1,11 @@
-# Use with: docker compose -f docker-compose.yml -f docker-compose.wordpress.yml up -d
+# Generic test (WordPress + MySQL, a stack never used during development): configuration files only.
+#   docker compose -f docker-compose.yml -f docker-compose.wordpress.yml up -d --build
+# Both the API (guardrail at submission and approval) and the actuator (re-check) read the same files.
 services:
   api:
+    environment:
+      ALLOWED_ACTIONS_PATH: /app/config/generic-wordpress/allowed_actions.yaml
+  actuator:
     environment:
       ALLOWED_ACTIONS_PATH: /app/config/generic-wordpress/allowed_actions.yaml
       RECOVERY_CHECKS_PATH: /app/config/generic-wordpress/recovery_checks.yaml

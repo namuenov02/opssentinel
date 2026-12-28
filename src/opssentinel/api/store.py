@@ -26,7 +26,7 @@ class ProposalRecord(BaseModel):
 class AuditEvent(BaseModel):
     at: datetime
     event: str
-    proposal_id: str
+    proposal_id: str = ""  # vide pour les événements de sécurité (connexion, comptes)
     actor: str | None = None
     detail: str = ""
 

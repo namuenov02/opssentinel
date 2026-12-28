@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from authhelp import admin_client
 from fastapi.testclient import TestClient
 
 from opssentinel.api import create_app
@@ -12,7 +13,7 @@ CONFIG = Path(__file__).parent.parent / "config" / "allowed_actions.yaml"
 @pytest.fixture
 def client() -> TestClient:
     guardrail = Guardrail(load_allowed_actions(CONFIG))
-    return TestClient(create_app(guardrail=guardrail))
+    return admin_client(create_app(guardrail=guardrail))
 
 
 def incident_payload(**extra) -> dict:

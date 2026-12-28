@@ -1,13 +1,15 @@
-"""Load demo data into a running API.
+"""Load demo data into a running API, as the agents would (service token from .env).
 
 Usage: uv run python scripts/seed_demo.py
 """
 
+import os
 import sys
 
 import httpx
+from dotenv import find_dotenv, load_dotenv
 
-BASE = "http://127.0.0.1:8000"
+BASE = os.environ.get("OPSSENTINEL_API_URL", "http://127.0.0.1:8000")
 
 
 def post(client: httpx.Client, path: str, payload: dict) -> dict:
@@ -17,7 +19,12 @@ def post(client: httpx.Client, path: str, payload: dict) -> dict:
 
 
 def main() -> None:
-    with httpx.Client(base_url=BASE, timeout=10) as client:
+    load_dotenv(find_dotenv(usecwd=True))
+    token = os.environ.get("OPSSENTINEL_AGENT_TOKEN")
+    if not token:
+        sys.exit("OPSSENTINEL_AGENT_TOKEN is missing: run `uv run opssentinel-admin init` first.")
+    headers = {"Authorization": f"Bearer {token}"}
+    with httpx.Client(base_url=BASE, timeout=10, headers=headers) as client:
         ev_metrics = post(client, "/evidence", {
             "tool": "query_metrics",
             "params": {"service": "postgres"},
@@ -76,7 +83,7 @@ def main() -> None:
             "target": "api",
             "justification": "Example of an action the guardrail blocks.",
         })
-    sys.stdout.write("Demo data loaded. Open http://127.0.0.1:8000\n")
+    sys.stdout.write(f"Demo data loaded. Open {BASE} and sign in.\n")
 
 
 if __name__ == "__main__":

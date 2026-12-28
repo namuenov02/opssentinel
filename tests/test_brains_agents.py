@@ -10,6 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from authhelp import admin_client
 from fastapi.testclient import TestClient
 
 from opssentinel.adapters import docker_api
@@ -70,9 +71,11 @@ def world():
 
     incident = Sentinel(s, prom, loki, docker, topology).scan(T0)[0]
     alert = Oracle(s, prom).scan(T0)[0]
-    api = OpsApi(client=TestClient(create_app()))
+    app = create_app()
+    api = OpsApi(client=TestClient(app))  # les agents publient avec leur jeton (OPSSENTINEL_AGENT_TOKEN)
     return SimpleNamespace(s=s, prom=prom, loki=loki, docker=docker, topology=topology, incident=incident,
-                           alert=alert, api=api, server=build_server(s, prom, loki, docker))
+                           alert=alert, api=api, human=admin_client(app),  # un humain relit ce qui a été publié
+                           server=build_server(s, prom, loki, docker))
 
 
 def run(world, llm, kind="incident", api=True):
@@ -85,7 +88,7 @@ def test_incident_ends_as_a_pending_proposal_in_the_team_api(world):
     _, state = run(world, ScriptedLLM())
     assert state["status"] == "awaiting_approval"
     assert state["verification"]["verified"] and not state["verification"]["rejected_claims"]
-    http = world.api.http
+    http = world.human
     [diagnosis] = http.get("/diagnoses").json()
     assert diagnosis["root_cause_service"] == "db" and len(diagnosis["claims"]) == 3
     for eid in {e for c in diagnosis["claims"] for e in c["evidence_ids"]}:
@@ -112,7 +115,7 @@ def test_invented_evidence_is_rejected_then_escalated(world):
     _, state = run(world, llm)
     assert state["status"] == "escalated" and state["returns"] == world.s.agent.max_verifier_returns + 1
     assert "n'existe pas" in state["verification"]["rejected_claims"][0]
-    assert world.api.http.get("/diagnoses").json() == []  # rien de non vérifié n'est publié
+    assert world.human.get("/diagnoses").json() == []  # rien de non vérifié n'est publié
 
 
 def test_a_claim_that_does_not_name_its_service_is_dropped(world):
@@ -158,7 +161,7 @@ def test_proposal_citing_unknown_evidence_is_blocked_before_the_api(world):
     llm = FakeLLM([reply(tool_calls=[tool("query_metrics", {"service": "db"})]), answer])
     _, state = run(world, llm)
     assert state["status"] == "blocked" and "inconnues" in state["reason"]
-    assert world.api.http.get("/proposals").json() == []
+    assert world.human.get("/proposals").json() == []
 
 
 def test_guardrail_blocks_an_action_outside_the_whitelist(world):
@@ -171,7 +174,7 @@ def test_guardrail_blocks_an_action_outside_the_whitelist(world):
     llm = FakeLLM([reply(tool_calls=[tool("query_metrics", {"service": "db"})]), answer])
     _, state = run(world, llm)
     assert state["status"] == "blocked"
-    assert world.api.http.get("/proposals").json()[0]["status"] == "blocked"
+    assert world.human.get("/proposals").json()[0]["status"] == "blocked"
 
 
 def test_observe_mode_never_proposes(world):

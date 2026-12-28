@@ -1,7 +1,10 @@
-# Real execution: gives the API control of the host's Docker.
-# Use it only on a test stack, never on something you care about.
+# Real execution: gives the ACTUATOR, and only it, control of the host's Docker.
+# The API never gets the Docker socket. Use this only on a test stack.
+#
+#   DOCKER_GID=$(stat -c '%g' /var/run/docker.sock) \
+#     docker compose -f docker-compose.yml -f docker-compose.real.yml up -d --build
 services:
-  api:
+  actuator:
     environment:
       ACTUATOR_DRY_RUN: "false"
     volumes:
