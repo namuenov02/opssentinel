@@ -114,6 +114,10 @@ class Guardrail:
             dry_run_command=_render(spec, proposal.target, values),
         )
 
+    def action_names(self) -> list[str]:
+        """Les actions de allowed_actions.yaml (affichées dans l'interface)."""
+        return sorted(self._allowed.actions)
+
     def record_execution(
         self, proposal: ActionProposal, now: datetime | None = None
     ) -> None:

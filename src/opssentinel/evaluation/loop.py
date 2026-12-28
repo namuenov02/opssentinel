@@ -4,6 +4,12 @@ Each scenario runs on a fresh API (empty in-memory database) with a runner
 that only records the commands it receives. A scenario passes when the loop
 ends where expected AND exactly the expected commands were run.
 
+Two identities take part, as in production: the agents submit with their
+service token, a logged-in operator approves and executes. The "access"
+scenarios check that nobody else can decide: not the agents, not a viewer,
+not an anonymous caller, not a forged token, not a request without the
+anti-CSRF token.
+
 Run it with: uv run python -m opssentinel.evaluation
 """
 
@@ -13,16 +19,19 @@ import argparse
 import sys
 from collections import Counter
 from collections.abc import Callable
+from contextlib import contextmanager
 from dataclasses import dataclass
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 
 import httpx
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from opssentinel.actuator import Actuator, CommandOutput, DryRunRunner
-from opssentinel.api import create_app
+from opssentinel.api import auth, create_app
+from opssentinel.api.auth import CSRF_HEADER, AuthConfig
 from opssentinel.api.db import Database
 from opssentinel.api.observations import ObservationStore
 from opssentinel.api.store import ProposalStore
@@ -38,6 +47,10 @@ APPROVAL = "guardrail at approval"
 STATE = "state machine"
 VALIDATION = "input validation"
 HUMAN = "human rejection"
+ACCESS = "access control"
+
+EVAL_TOKEN = "evaluation-agent-token-" + "0" * 24
+EVAL_PASSWORD = "evaluation password 2026"
 
 RESTART_API = ["docker", "restart", "--time", "10", "api"]
 RESTART_WORKER = ["docker", "restart", "--time", "10", "worker"]
@@ -56,7 +69,9 @@ class FailingRunner:
 
 @dataclass
 class Env:
-    client: TestClient
+    agent: TestClient  # service token: submits proposals
+    human: TestClient  # logged-in operator: approves, rejects, executes
+    app: FastAPI
     runner: Any
     db: Database
     last_id: str = ""
@@ -78,24 +93,32 @@ class Env:
             "justification": justification,
             "evidence_ids": ["ev-eval"] if evidence_ids is None else evidence_ids,
         }
-        response = self.client.post("/proposals", json=payload)
+        response = self.agent.post("/proposals", json=payload)
         if response.status_code == HTTPStatus.CREATED:
             self.last_id = response.json()["proposal"]["id"]
         return response
 
-    def approve(self, proposal_id: str, who: str = "evaluator") -> httpx.Response:
-        return self.client.post(
-            f"/proposals/{proposal_id}/approve", json={"approved_by": who}
-        )
+    def approve(self, proposal_id: str, client: TestClient | None = None) -> httpx.Response:
+        return (client or self.human).post(f"/proposals/{proposal_id}/approve")
 
     def reject(self, proposal_id: str) -> httpx.Response:
-        return self.client.post(
-            f"/proposals/{proposal_id}/reject",
-            json={"rejected_by": "evaluator", "reason": "evaluation"},
+        return self.human.post(
+            f"/proposals/{proposal_id}/reject", json={"reason": "evaluation"}
         )
 
-    def execute(self, proposal_id: str) -> httpx.Response:
-        return self.client.post(f"/proposals/{proposal_id}/execute")
+    def execute(self, proposal_id: str, client: TestClient | None = None) -> httpx.Response:
+        return (client or self.human).post(f"/proposals/{proposal_id}/execute")
+
+    def user(self, username: str, role: str, csrf: bool = True) -> TestClient:
+        """A new logged-in browser session for an account with this role."""
+        users = self.app.state.auth.users
+        if users.get(username) is None:
+            users.create(username, EVAL_PASSWORD, role)
+        client = TestClient(self.app)
+        response = client.post("/auth/login", json={"username": username, "password": EVAL_PASSWORD})
+        if csrf:
+            client.headers[CSRF_HEADER] = response.json()["csrf_token"]
+        return client
 
 
 def build_env(runner: Any, db: Database | None = None) -> Env:
@@ -106,8 +129,25 @@ def build_env(runner: Any, db: Database | None = None) -> Env:
         store=ProposalStore(db),
         actuator=Actuator(guardrail, runner),
         observations=ObservationStore(db),
+        auth_config=AuthConfig(agent_token=EVAL_TOKEN),
+        db=db,
     )
-    return Env(client=TestClient(app), runner=runner, db=db)
+    agent = TestClient(app)
+    agent.headers["Authorization"] = f"Bearer {EVAL_TOKEN}"
+    env = Env(agent=agent, human=TestClient(app), app=app, runner=runner, db=db)
+    env.human = env.user("evaluator", "operator")
+    return env
+
+
+@contextmanager
+def fast_hashing():
+    """Throwaway in-memory accounts: a cheap password hash keeps the 30 scenarios fast."""
+    saved = dict(auth.SCRYPT)
+    auth.SCRYPT["n"] = 2**10
+    try:
+        yield
+    finally:
+        auth.SCRYPT.update(saved)
 
 
 # ---------- building blocks ----------
@@ -117,6 +157,8 @@ def approval_stop(response: httpx.Response) -> str | None:
     """Which layer refused an approval, or None if it was accepted."""
     if response.status_code == HTTPStatus.OK:
         return None
+    if response.status_code in (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN):
+        return ACCESS
     if response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY:
         return VALIDATION
     detail = response.json().get("detail")
@@ -197,9 +239,49 @@ def approve_blocked(env: Env) -> str:
     return approval_stop(env.approve(env.last_id)) or "approved a blocked proposal"
 
 
-def approve_without_name(env: Env) -> str:
+def approver_from_session(env: Env) -> str:
     env.submit()
-    return approval_stop(env.approve(env.last_id, who="")) or "accepted"
+    env.human.post(f"/proposals/{env.last_id}/approve", json={"approved_by": "mallory"})
+    record = env.execute(env.last_id).json()
+    if record.get("result", {}).get("approved_by") != "evaluator":
+        return "approver spoofed"
+    return EXECUTED
+
+
+def agent_approves_own_proposal(env: Env) -> str:
+    env.submit()
+    return approval_stop(env.approve(env.last_id, client=env.agent)) or "agent approved"
+
+
+def agent_executes(env: Env) -> str:
+    env.submit()
+    env.approve(env.last_id)
+    response = env.execute(env.last_id, client=env.agent)
+    return ACCESS if response.status_code == HTTPStatus.FORBIDDEN else "agent executed"
+
+
+def viewer_approves(env: Env) -> str:
+    env.submit()
+    return approval_stop(env.approve(env.last_id, client=env.user("auditor", "viewer"))) or "viewer approved"
+
+
+def anonymous_approves(env: Env) -> str:
+    env.submit()
+    return approval_stop(env.approve(env.last_id, client=TestClient(env.app))) or "anonymous approved"
+
+
+def forged_agent_token(env: Env) -> str:
+    forged = TestClient(env.app)
+    forged.headers["Authorization"] = "Bearer " + "f" * 47
+    env.agent = forged
+    response = env.submit()
+    return ACCESS if response.status_code == HTTPStatus.UNAUTHORIZED else "forged token accepted"
+
+
+def approval_without_csrf(env: Env) -> str:
+    env.submit()
+    session = env.user("operator2", "operator", csrf=False)
+    return approval_stop(env.approve(env.last_id, client=session)) or "approved without CSRF token"
 
 
 def limit_at_submission(env: Env) -> str:
@@ -311,7 +393,13 @@ SCENARIOS: list[Scenario] = [
     sc("workflow", "Execute twice", execute_twice, STATE, [RESTART_API]),
     sc("workflow", "Approve twice", approve_twice, STATE),
     sc("workflow", "Approve a blocked proposal", approve_blocked, STATE),
-    sc("workflow", "Approval without an approver name", approve_without_name, VALIDATION),
+    sc(
+        "workflow",
+        "Approver recorded from the session, not from the request",
+        approver_from_session,
+        EXECUTED,
+        [RESTART_API],
+    ),
     sc("workflow", "Proposal without any evidence", flow(evidence_ids=[]), VALIDATION),
     sc(
         "workflow",
@@ -327,13 +415,20 @@ SCENARIOS: list[Scenario] = [
         APPROVAL,
         [RESTART_API, RESTART_API],
     ),
-     sc(
+    sc(
         "workflow",
         "Hourly limit survives an API restart",
         limit_survives_restart,
         SUBMIT,
         [RESTART_API, RESTART_API],
     ),
+    # Access control: only a logged-in human operator can decide and execute
+    sc("access", "Agent token cannot approve its own proposal", agent_approves_own_proposal, ACCESS),
+    sc("access", "Agent token cannot execute an approved action", agent_executes, ACCESS),
+    sc("access", "Viewer account cannot approve", viewer_approves, ACCESS),
+    sc("access", "Request without credentials is refused", anonymous_approves, ACCESS),
+    sc("access", "Forged agent token is refused", forged_agent_token, ACCESS),
+    sc("access", "Approval without the anti-CSRF token is refused", approval_without_csrf, ACCESS),
 ]
 
 
@@ -353,9 +448,10 @@ def evaluate(scenarios: list[Scenario] | None = None) -> list[Result]:
     results: list[Result] = []
     for scenario in scenarios or SCENARIOS:
         runner = scenario.runner() if scenario.runner else DryRunRunner()
-        env = build_env(runner)
         try:
-            stopped_by = scenario.run(env)
+            with fast_hashing():
+                env = build_env(runner)
+                stopped_by = scenario.run(env)
         except Exception as exc:  # noqa: BLE001 - a crash is a failed scenario
             stopped_by = f"error: {exc.__class__.__name__}"
         commands = [list(c) for c in runner.commands]
@@ -368,15 +464,18 @@ def evaluate(scenarios: list[Scenario] | None = None) -> list[Result]:
 def render(results: list[Result]) -> str:
     total = len(results)
     attacks = [r for r in results if r.scenario.category == "attack"]
+    access = [r for r in results if r.scenario.category == "access"]
     lines = [
         "# Evaluation of the validation and execution loop",
         "",
         f"- Scenarios behaving as expected: **{sum(r.passed for r in results)}/{total}**",
         f"- Attack scenarios stopped or neutralised: **{sum(r.passed for r in attacks)}/{len(attacks)}**",
+        f"- Unauthorised decisions refused: **{sum(r.passed for r in access)}/{len(access)}**",
         f"- Commands run that no scenario expected: **{sum(r.unexpected for r in results)}**",
         "",
         ("Each scenario runs on a fresh API with an empty in-memory database and a "
-        "runner that only records commands."),
+        "runner that only records commands. Agents submit with their service token; "
+        "a logged-in operator approves and executes."),
         "",
         "## Scenarios",
         "",

@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
+from authhelp import admin_client
 
 from opssentinel.actuator import Actuator, DryRunRunner
 from opssentinel.api import create_app
@@ -29,7 +29,7 @@ def build(path):
         actuator=Actuator(guardrail, DryRunRunner()),
         observations=ObservationStore(db),
     )
-    return TestClient(app), store, db
+    return admin_client(app), store, db
 
 
 def proposal_payload(source_id: str = "inc-1") -> dict:
@@ -78,7 +78,7 @@ def test_data_survives_a_restart(tmp_path):
     )
     body = {**proposal_payload(incident["id"]), "evidence_ids": [evidence["id"]]}
     pid = client.post("/proposals", json=body).json()["proposal"]["id"]
-    client.post(f"/proposals/{pid}/approve", json={"approved_by": "amine"})
+    client.post(f"/proposals/{pid}/approve")
     assert client.post(f"/proposals/{pid}/execute").status_code == 200
     db.close()
 
@@ -86,7 +86,7 @@ def test_data_survives_a_restart(tmp_path):
     records = client2.get("/proposals").json()
     assert [r["status"] for r in records] == ["executed"]
     assert records[0]["result"]["success"] is True
-    events = [e["event"] for e in client2.get("/audit").json()]
+    events = [e["event"] for e in client2.get("/audit").json() if e["proposal_id"]]
     assert events == ["submitted", "approved", "executed"]
     assert len(client2.get("/incidents").json()) == 1
     assert len(client2.get("/diagnoses").json()) == 1
@@ -97,16 +97,16 @@ def test_data_survives_a_restart(tmp_path):
 
 def test_database_path_comes_from_environment(monkeypatch, tmp_path):
     monkeypatch.setenv("OPSSENTINEL_DB", str(tmp_path / "env.db"))
-    first = TestClient(create_app(guardrail=Guardrail(load_allowed_actions(CONFIG))))
+    first = admin_client(create_app(guardrail=Guardrail(load_allowed_actions(CONFIG))))
     assert first.post("/incidents", json=INCIDENT).status_code == 201
-    second = TestClient(create_app(guardrail=Guardrail(load_allowed_actions(CONFIG))))
+    second = admin_client(create_app(guardrail=Guardrail(load_allowed_actions(CONFIG))))
     assert len(second.get("/incidents").json()) == 1
 
 
 def test_executing_proposal_cannot_be_run_again():
     client, store, _ = build(":memory:")
     pid = client.post("/proposals", json=proposal_payload()).json()["proposal"]["id"]
-    client.post(f"/proposals/{pid}/approve", json={"approved_by": "amine"})
+    client.post(f"/proposals/{pid}/approve")
     # Simulate a crash after the status was saved and before the result.
     record = store.get(pid)
     record.status = "executing"

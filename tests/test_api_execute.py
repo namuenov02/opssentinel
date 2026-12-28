@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from authhelp import admin_client
 from fastapi.testclient import TestClient
 
 from opssentinel.actuator import Actuator, CommandOutput, DryRunRunner
@@ -18,7 +19,7 @@ class FailingRunner:
 def build_client(runner) -> TestClient:
     guardrail = Guardrail(load_allowed_actions(CONFIG))
     actuator = Actuator(guardrail, runner)
-    return TestClient(create_app(guardrail=guardrail, actuator=actuator))
+    return admin_client(create_app(guardrail=guardrail, actuator=actuator))
 
 
 @pytest.fixture
@@ -49,7 +50,7 @@ def submit(client: TestClient) -> str:
 
 
 def approve(client: TestClient, pid: str) -> None:
-    response = client.post(f"/proposals/{pid}/approve", json={"approved_by": "amine"})
+    response = client.post(f"/proposals/{pid}/approve")
     assert response.status_code == 200
 
 
@@ -74,7 +75,7 @@ def test_cannot_execute_pending_proposal(client, runner):
 
 def test_cannot_execute_rejected_proposal(client, runner):
     pid = submit(client)
-    client.post(f"/proposals/{pid}/reject", json={"rejected_by": "amine"})
+    client.post(f"/proposals/{pid}/reject")
     response = client.post(f"/proposals/{pid}/execute")
     assert response.status_code == 409
     assert runner.commands == []
@@ -106,5 +107,5 @@ def test_audit_trail_covers_full_flow(client):
     pid = submit(client)
     approve(client, pid)
     client.post(f"/proposals/{pid}/execute")
-    events = [e["event"] for e in client.get("/audit").json()]
+    events = [e["event"] for e in client.get("/audit").json() if e["proposal_id"]]
     assert events == ["submitted", "approved", "executed"]

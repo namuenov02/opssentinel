@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from authhelp import admin_client
 from fastapi.testclient import TestClient
 
 from opssentinel.api import create_app
@@ -12,7 +13,7 @@ CONFIG = Path(__file__).parent.parent / "config" / "allowed_actions.yaml"
 @pytest.fixture
 def client() -> TestClient:
     guardrail = Guardrail(load_allowed_actions(CONFIG))
-    return TestClient(create_app(guardrail=guardrail))
+    return admin_client(create_app(guardrail=guardrail))
 
 
 def payload(action: str = "restart_service", target: str = "api", **extra) -> dict:
@@ -53,18 +54,18 @@ def test_unknown_action_is_blocked(client):
 def test_approve_flow(client):
     record = submit(client)
     pid = record["proposal"]["id"]
-    response = client.post(f"/proposals/{pid}/approve", json={"approved_by": "amine"})
+    response = client.post(f"/proposals/{pid}/approve")
     assert response.status_code == 200
     assert response.json()["status"] == "approved"
     assert response.json()["decided_by"] == "amine"
-    events = [e["event"] for e in client.get("/audit").json()]
+    events = [e["event"] for e in client.get("/audit").json() if e["proposal_id"]]
     assert events == ["submitted", "approved"]
 
 
 def test_approve_twice_conflicts(client):
     pid = submit(client)["proposal"]["id"]
-    client.post(f"/proposals/{pid}/approve", json={"approved_by": "amine"})
-    response = client.post(f"/proposals/{pid}/approve", json={"approved_by": "amine"})
+    client.post(f"/proposals/{pid}/approve")
+    response = client.post(f"/proposals/{pid}/approve")
     assert response.status_code == 409
 
 
@@ -72,7 +73,7 @@ def test_reject_flow(client):
     pid = submit(client)["proposal"]["id"]
     response = client.post(
         f"/proposals/{pid}/reject",
-        json={"rejected_by": "amine", "reason": "too risky"},
+        json={"reason": "too risky"},
     )
     assert response.status_code == 200
     assert response.json()["status"] == "rejected"
@@ -81,18 +82,25 @@ def test_reject_flow(client):
 
 def test_cannot_approve_blocked_proposal(client):
     pid = submit(client, action="delete_everything")["proposal"]["id"]
-    response = client.post(f"/proposals/{pid}/approve", json={"approved_by": "amine"})
+    response = client.post(f"/proposals/{pid}/approve")
     assert response.status_code == 409
 
 
 def test_unknown_proposal_returns_404(client):
-    response = client.post("/proposals/nope/approve", json={"approved_by": "amine"})
+    response = client.post("/proposals/nope/approve")
     assert response.status_code == 404
 
 
-def test_approver_name_is_required(client):
+def test_approver_is_the_logged_in_user_not_a_typed_name(client):
     pid = submit(client)["proposal"]["id"]
-    response = client.post(f"/proposals/{pid}/approve", json={"approved_by": ""})
+    response = client.post(f"/proposals/{pid}/approve", json={"approved_by": "someone else"})
+    assert response.status_code == 200
+    assert response.json()["decided_by"] == "amine"  # le corps est ignoré : l'identité vient de la session
+
+
+def test_reject_refuses_unknown_fields(client):
+    pid = submit(client)["proposal"]["id"]
+    response = client.post(f"/proposals/{pid}/reject", json={"rejected_by": "x", "reason": "y"})
     assert response.status_code == 422
 
 

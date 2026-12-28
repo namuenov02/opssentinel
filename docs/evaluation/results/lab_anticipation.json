@@ -1,0 +1,302 @@
+{
+  "date": "2026-12-22T20:42:06+00:00",
+  "human_delays_min": [
+    10,
+    30,
+    60
+  ],
+  "scan_every_min": 5,
+  "summary": {
+    "scenarios": 15,
+    "failures_without_oracle": 15,
+    "sentinel_alone_saw_leak_before_failure": 0,
+    "avoided_with_oracle": {
+      "10": 15,
+      "30": 15,
+      "60": 15
+    },
+    "lead_min": {
+      "n": 15,
+      "mean": 102.03199999999997,
+      "std": 16.5945891353606,
+      "median": 107.66666666666664,
+      "min": 77.6,
+      "max": 122.99999999999994
+    },
+    "controls": 3,
+    "false_proactive_alerts": 0,
+    "control_scans": 147
+  },
+  "per_run": [
+    {
+      "leak_mib_per_min": 0.3,
+      "seed": 0,
+      "leak_start_min": -933.3333333333334,
+      "saturation_min": 187.99999999999994,
+      "oracle_alert_min": 65,
+      "lead_min": 122.99999999999994,
+      "sentinel_signal_before_saturation_min": null,
+      "avoided": {
+        "10": true,
+        "30": true,
+        "60": true
+      },
+      "false_alert": false
+    },
+    {
+      "leak_mib_per_min": 0.3,
+      "seed": 1,
+      "leak_start_min": -933.3333333333334,
+      "saturation_min": 187.99999999999994,
+      "oracle_alert_min": 65,
+      "lead_min": 122.99999999999994,
+      "sentinel_signal_before_saturation_min": null,
+      "avoided": {
+        "10": true,
+        "30": true,
+        "60": true
+      },
+      "false_alert": false
+    },
+    {
+      "leak_mib_per_min": 0.3,
+      "seed": 2,
+      "leak_start_min": -933.3333333333334,
+      "saturation_min": 187.99999999999994,
+      "oracle_alert_min": 70,
+      "lead_min": 117.99999999999994,
+      "sentinel_signal_before_saturation_min": null,
+      "avoided": {
+        "10": true,
+        "30": true,
+        "60": true
+      },
+      "false_alert": false
+    },
+    {
+      "leak_mib_per_min": 0.6,
+      "seed": 0,
+      "leak_start_min": -466.6666666666667,
+      "saturation_min": 93.99999999999997,
+      "oracle_alert_min": -15,
+      "lead_min": 108.99999999999997,
+      "sentinel_signal_before_saturation_min": null,
+      "avoided": {
+        "10": true,
+        "30": true,
+        "60": true
+      },
+      "false_alert": false
+    },
+    {
+      "leak_mib_per_min": 0.6,
+      "seed": 1,
+      "leak_start_min": -466.6666666666667,
+      "saturation_min": 93.99999999999997,
+      "oracle_alert_min": -20,
+      "lead_min": 113.99999999999997,
+      "sentinel_signal_before_saturation_min": null,
+      "avoided": {
+        "10": true,
+        "30": true,
+        "60": true
+      },
+      "false_alert": false
+    },
+    {
+      "leak_mib_per_min": 0.6,
+      "seed": 2,
+      "leak_start_min": -466.6666666666667,
+      "saturation_min": 93.99999999999997,
+      "oracle_alert_min": -20,
+      "lead_min": 113.99999999999997,
+      "sentinel_signal_before_saturation_min": null,
+      "avoided": {
+        "10": true,
+        "30": true,
+        "60": true
+      },
+      "false_alert": false
+    },
+    {
+      "leak_mib_per_min": 0.9,
+      "seed": 0,
+      "leak_start_min": -311.1111111111111,
+      "saturation_min": 62.66666666666664,
+      "oracle_alert_min": -45,
+      "lead_min": 107.66666666666664,
+      "sentinel_signal_before_saturation_min": null,
+      "avoided": {
+        "10": true,
+        "30": true,
+        "60": true
+      },
+      "false_alert": false
+    },
+    {
+      "leak_mib_per_min": 0.9,
+      "seed": 1,
+      "leak_start_min": -311.1111111111111,
+      "saturation_min": 62.66666666666664,
+      "oracle_alert_min": -45,
+      "lead_min": 107.66666666666664,
+      "sentinel_signal_before_saturation_min": null,
+      "avoided": {
+        "10": true,
+        "30": true,
+        "60": true
+      },
+      "false_alert": false
+    },
+    {
+      "leak_mib_per_min": 0.9,
+      "seed": 2,
+      "leak_start_min": -311.1111111111111,
+      "saturation_min": 62.66666666666664,
+      "oracle_alert_min": -50,
+      "lead_min": 112.66666666666664,
+      "sentinel_signal_before_saturation_min": null,
+      "avoided": {
+        "10": true,
+        "30": true,
+        "60": true
+      },
+      "false_alert": false
+    },
+    {
+      "leak_mib_per_min": 1.5,
+      "seed": 0,
+      "leak_start_min": -186.66666666666666,
+      "saturation_min": 37.59999999999999,
+      "oracle_alert_min": -55,
+      "lead_min": 92.6,
+      "sentinel_signal_before_saturation_min": null,
+      "avoided": {
+        "10": true,
+        "30": true,
+        "60": true
+      },
+      "false_alert": false
+    },
+    {
+      "leak_mib_per_min": 1.5,
+      "seed": 1,
+      "leak_start_min": -186.66666666666666,
+      "saturation_min": 37.59999999999999,
+      "oracle_alert_min": -40,
+      "lead_min": 77.6,
+      "sentinel_signal_before_saturation_min": null,
+      "avoided": {
+        "10": true,
+        "30": true,
+        "60": true
+      },
+      "false_alert": false
+    },
+    {
+      "leak_mib_per_min": 1.5,
+      "seed": 2,
+      "leak_start_min": -186.66666666666666,
+      "saturation_min": 37.59999999999999,
+      "oracle_alert_min": -50,
+      "lead_min": 87.6,
+      "sentinel_signal_before_saturation_min": null,
+      "avoided": {
+        "10": true,
+        "30": true,
+        "60": true
+      },
+      "false_alert": false
+    },
+    {
+      "leak_mib_per_min": 2.5,
+      "seed": 0,
+      "leak_start_min": -112.0,
+      "saturation_min": 22.55999999999999,
+      "oracle_alert_min": -62,
+      "lead_min": 84.55999999999999,
+      "sentinel_signal_before_saturation_min": null,
+      "avoided": {
+        "10": true,
+        "30": true,
+        "60": true
+      },
+      "false_alert": false
+    },
+    {
+      "leak_mib_per_min": 2.5,
+      "seed": 1,
+      "leak_start_min": -112.0,
+      "saturation_min": 22.55999999999999,
+      "oracle_alert_min": -57,
+      "lead_min": 79.55999999999999,
+      "sentinel_signal_before_saturation_min": null,
+      "avoided": {
+        "10": true,
+        "30": true,
+        "60": true
+      },
+      "false_alert": false
+    },
+    {
+      "leak_mib_per_min": 2.5,
+      "seed": 2,
+      "leak_start_min": -112.0,
+      "saturation_min": 22.55999999999999,
+      "oracle_alert_min": -57,
+      "lead_min": 79.55999999999999,
+      "sentinel_signal_before_saturation_min": null,
+      "avoided": {
+        "10": true,
+        "30": true,
+        "60": true
+      },
+      "false_alert": false
+    },
+    {
+      "leak_mib_per_min": 0.0,
+      "seed": 0,
+      "leak_start_min": null,
+      "saturation_min": null,
+      "oracle_alert_min": null,
+      "lead_min": null,
+      "sentinel_signal_before_saturation_min": null,
+      "avoided": {
+        "10": false,
+        "30": false,
+        "60": false
+      },
+      "false_alert": false
+    },
+    {
+      "leak_mib_per_min": 0.0,
+      "seed": 1,
+      "leak_start_min": null,
+      "saturation_min": null,
+      "oracle_alert_min": null,
+      "lead_min": null,
+      "sentinel_signal_before_saturation_min": null,
+      "avoided": {
+        "10": false,
+        "30": false,
+        "60": false
+      },
+      "false_alert": false
+    },
+    {
+      "leak_mib_per_min": 0.0,
+      "seed": 2,
+      "leak_start_min": null,
+      "saturation_min": null,
+      "oracle_alert_min": null,
+      "lead_min": null,
+      "sentinel_signal_before_saturation_min": null,
+      "avoided": {
+        "10": false,
+        "30": false,
+        "60": false
+      },
+      "false_alert": false
+    }
+  ]
+}

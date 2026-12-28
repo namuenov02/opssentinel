@@ -1,10 +1,13 @@
 [project]
 name = "opssentinel"
-version = "0.1.0"
-description = "Add your description here"
+version = "1.0.0"
+description = "Multi-agent system that detects, diagnoses and anticipates incidents in containerized applications, with human approval"
 readme = "README.md"
+license = "Apache-2.0"
 authors = [
-    { name = "aminebellar", email = "bellar1204@gmail.com" }
+    { name = "Abderrahman AMMAR EL IDRISSI" },
+    { name = "Mohammed Amine BELLAR", email = "bellar1204@gmail.com" },
+    { name = "Aymane KAFIF" },
 ]
 requires-python = ">=3.12"
 dependencies = [
@@ -28,7 +31,11 @@ dependencies = [
 ]
 
 [project.scripts]
-opssentinel = "opssentinel:main"
+opssentinel-api = "opssentinel.api.app:main"
+opssentinel-actuator = "opssentinel.actuator.service:main"
+opssentinel-admin = "opssentinel.admin:main"
+opssentinel-watch = "opssentinel.supervisor.watch:main"
+opssentinel-mcp = "opssentinel.mcp_server.server:main"
 
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14.0"]

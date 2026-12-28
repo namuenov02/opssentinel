@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from authhelp import admin_client
 from fastapi.testclient import TestClient
 
 from opssentinel.actuator import Actuator, DryRunRunner
@@ -193,7 +194,7 @@ def test_other_incidents_actions_are_excluded():
 def client() -> TestClient:
     guardrail = Guardrail(load_allowed_actions(CONFIG))
     actuator = Actuator(guardrail, DryRunRunner())
-    return TestClient(create_app(guardrail=guardrail, actuator=actuator))
+    return admin_client(create_app(guardrail=guardrail, actuator=actuator))
 
 
 def test_endpoint_report_after_full_flow(client):
@@ -231,7 +232,7 @@ def test_endpoint_report_after_full_flow(client):
         },
     ).json()
     pid = proposal["proposal"]["id"]
-    client.post(f"/proposals/{pid}/approve", json={"approved_by": "amine"})
+    client.post(f"/proposals/{pid}/approve")
     client.post(f"/proposals/{pid}/execute")
 
     response = client.get(f"/incidents/{incident['id']}/report")

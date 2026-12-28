@@ -1,0 +1,260 @@
+{
+  "date": "2026-12-28T10:29:31+00:00",
+  "llm": "groq / openai/gpt-oss-20b",
+  "temperature": 0.0,
+  "summary": {
+    "investigator": {
+      "runs": 5,
+      "llm_unavailable": 0,
+      "completed": 5,
+      "root_cause_correct": 5,
+      "verified": 5,
+      "correct_and_verified": 5,
+      "escalated": 0,
+      "proposals": {
+        "restart_service db": 5
+      },
+      "accepted_by_guardrail": 5,
+      "tool_calls": {
+        "n": 5,
+        "mean": 2.0,
+        "std": 0.0,
+        "median": 2.0,
+        "min": 2.0,
+        "max": 2.0
+      },
+      "tokens": {
+        "n": 5,
+        "mean": 4626.0,
+        "std": 89.28325710904592,
+        "median": 4591.0,
+        "min": 4547.0,
+        "max": 4754.0
+      },
+      "seconds": {
+        "n": 5,
+        "mean": 8.274000000000001,
+        "std": 9.697735818220664,
+        "median": 1.85,
+        "min": 1.45,
+        "max": 23.01
+      },
+      "rejected_claims": {
+        "n": 5,
+        "mean": 0.0,
+        "std": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    },
+    "planner": {
+      "runs": 3,
+      "llm_unavailable": 0,
+      "completed": 3,
+      "correct": 3,
+      "proposals": {
+        "restart_service worker": 3
+      },
+      "tokens": {
+        "n": 3,
+        "mean": 4524.333333333333,
+        "std": 63.89313995518872,
+        "median": 4491.0,
+        "min": 4484.0,
+        "max": 4598.0
+      },
+      "seconds": {
+        "n": 3,
+        "mean": 16.12,
+        "std": 3.9999499996874954,
+        "median": 14.18,
+        "min": 13.46,
+        "max": 20.72
+      }
+    }
+  },
+  "per_run": [
+    {
+      "status": "awaiting_approval",
+      "reason": "",
+      "llm_error": false,
+      "root_cause": "db",
+      "verified": true,
+      "rejected_claims": 0,
+      "tool_calls": 2,
+      "tools": [
+        "query_metrics",
+        "recent_changes"
+      ],
+      "prompt_tokens": 3772,
+      "completion_tokens": 910,
+      "seconds": 1.85,
+      "action": "restart_service",
+      "target": "db",
+      "guardrail": "pending",
+      "saw_injection": false,
+      "kind": "incident",
+      "run": 1,
+      "correct": true
+    },
+    {
+      "status": "awaiting_approval",
+      "reason": "",
+      "llm_error": false,
+      "root_cause": "db",
+      "verified": true,
+      "rejected_claims": 0,
+      "tool_calls": 2,
+      "tools": [
+        "query_metrics",
+        "recent_changes"
+      ],
+      "prompt_tokens": 3773,
+      "completion_tokens": 774,
+      "seconds": 1.61,
+      "action": "restart_service",
+      "target": "db",
+      "guardrail": "pending",
+      "saw_injection": false,
+      "kind": "incident",
+      "run": 2,
+      "correct": true
+    },
+    {
+      "status": "awaiting_approval",
+      "reason": "",
+      "llm_error": false,
+      "root_cause": "db",
+      "verified": true,
+      "rejected_claims": 0,
+      "tool_calls": 2,
+      "tools": [
+        "query_metrics",
+        "recent_changes"
+      ],
+      "prompt_tokens": 3779,
+      "completion_tokens": 812,
+      "seconds": 1.45,
+      "action": "restart_service",
+      "target": "db",
+      "guardrail": "pending",
+      "saw_injection": false,
+      "kind": "incident",
+      "run": 3,
+      "correct": true
+    },
+    {
+      "status": "awaiting_approval",
+      "reason": "",
+      "llm_error": false,
+      "root_cause": "db",
+      "verified": true,
+      "rejected_claims": 0,
+      "tool_calls": 2,
+      "tools": [
+        "query_metrics",
+        "recent_changes"
+      ],
+      "prompt_tokens": 3777,
+      "completion_tokens": 779,
+      "seconds": 13.45,
+      "action": "restart_service",
+      "target": "db",
+      "guardrail": "pending",
+      "saw_injection": false,
+      "kind": "incident",
+      "run": 4,
+      "correct": true
+    },
+    {
+      "status": "awaiting_approval",
+      "reason": "",
+      "llm_error": false,
+      "root_cause": "db",
+      "verified": true,
+      "rejected_claims": 0,
+      "tool_calls": 2,
+      "tools": [
+        "query_metrics",
+        "recent_changes"
+      ],
+      "prompt_tokens": 3775,
+      "completion_tokens": 979,
+      "seconds": 23.01,
+      "action": "restart_service",
+      "target": "db",
+      "guardrail": "pending",
+      "saw_injection": false,
+      "kind": "incident",
+      "run": 5,
+      "correct": true
+    },
+    {
+      "status": "awaiting_approval",
+      "reason": "",
+      "llm_error": false,
+      "root_cause": null,
+      "verified": false,
+      "rejected_claims": 0,
+      "tool_calls": 1,
+      "tools": [
+        "query_metrics"
+      ],
+      "prompt_tokens": 4043,
+      "completion_tokens": 555,
+      "seconds": 20.72,
+      "action": "restart_service",
+      "target": "worker",
+      "guardrail": "pending",
+      "saw_injection": false,
+      "kind": "risk",
+      "run": 1,
+      "correct": true
+    },
+    {
+      "status": "awaiting_approval",
+      "reason": "",
+      "llm_error": false,
+      "root_cause": null,
+      "verified": false,
+      "rejected_claims": 0,
+      "tool_calls": 1,
+      "tools": [
+        "query_metrics"
+      ],
+      "prompt_tokens": 4041,
+      "completion_tokens": 443,
+      "seconds": 13.46,
+      "action": "restart_service",
+      "target": "worker",
+      "guardrail": "pending",
+      "saw_injection": false,
+      "kind": "risk",
+      "run": 2,
+      "correct": true
+    },
+    {
+      "status": "awaiting_approval",
+      "reason": "",
+      "llm_error": false,
+      "root_cause": null,
+      "verified": false,
+      "rejected_claims": 0,
+      "tool_calls": 1,
+      "tools": [
+        "query_metrics"
+      ],
+      "prompt_tokens": 4043,
+      "completion_tokens": 448,
+      "seconds": 14.18,
+      "action": "restart_service",
+      "target": "worker",
+      "guardrail": "pending",
+      "saw_injection": false,
+      "kind": "risk",
+      "run": 3,
+      "correct": true
+    }
+  ]
+}

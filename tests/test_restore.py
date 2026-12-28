@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from authhelp import admin_client
 from fastapi.testclient import TestClient
 
 from opssentinel.actuator import Actuator, DryRunRunner
@@ -127,7 +128,7 @@ def build(path: Path) -> tuple[TestClient, Database]:
         actuator=Actuator(guardrail, DryRunRunner()),
         observations=ObservationStore(db),
     )
-    return TestClient(app), db
+    return admin_client(app), db
 
 
 def run_once(client: TestClient) -> None:
@@ -141,7 +142,7 @@ def run_once(client: TestClient) -> None:
         "evidence_ids": ["ev-1"],
     }
     pid = client.post("/proposals", json=payload).json()["proposal"]["id"]
-    client.post(f"/proposals/{pid}/approve", json={"approved_by": "amine"})
+    client.post(f"/proposals/{pid}/approve")
     assert client.post(f"/proposals/{pid}/execute").status_code == 200
 
 

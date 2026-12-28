@@ -4,18 +4,27 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>OpsSentinel</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
-  <header>
-    <h1>OpsSentinel</h1>
-    <label class="who">Approver
-      <input id="who" autocomplete="off" maxlength="80" placeholder="Your name">
-    </label>
+  <header class="topbar">
+    <div class="brand"><span class="logo" aria-hidden="true"></span>OpsSentinel</div>
+    <span id="mode" class="mode" title="How approved actions are executed"></span>
+    <div class="spacer"></div>
+    <div class="user">
+      <span id="user-name" class="user-name"></span>
+      <span id="user-role" class="role"></span>
+      <button id="btn-password" class="btn ghost" type="button">Change password</button>
+      <button id="btn-logout" class="btn ghost" type="button">Sign out</button>
+    </div>
   </header>
-  <nav id="tabs"></nav>
-  <p id="msg" class="msg" hidden></p>
-  <main id="view"></main>
+  <div class="layout">
+    <nav id="tabs" class="sidebar" aria-label="Sections"></nav>
+    <main id="view" class="content" tabindex="-1"></main>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <dialog id="dialog" class="dialog"></dialog>
   <script src="/static/app.js"></script>
 </body>
 </html>

@@ -9,8 +9,10 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
 # ---- runtime stage ----
+# One image for the API and the actuator; each Compose service picks its command.
 FROM python:3.12-slim
-# Docker CLI only (static binary): the actuator calls `docker restart ...`
+# Docker CLI only (static binary): the actuator calls `docker restart ...`.
+# It is useless without the Docker socket, which only the actuator service receives (docker-compose.real.yml).
 COPY --from=docker:27-cli /usr/local/bin/docker /usr/local/bin/docker
 
 RUN useradd --create-home --uid 10001 app \
@@ -32,5 +34,5 @@ EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
 
-# One worker only: the stores and rate limits live in memory.
+# One worker only: the guardrail's hourly counters and the login limiter live in memory.
 CMD ["uvicorn", "opssentinel.api.app:app", "--host", "0.0.0.0", "--port", "8000"]

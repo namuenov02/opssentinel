@@ -3,8 +3,10 @@
 Toute la chaîne tourne sur un laboratoire SIMULÉ (faux Prometheus/Loki/Docker en HTTP),
 puis tout est envoyé à l'API de l'équipe : on approuve ensuite dans l'interface /ui.
 
-    # terminal 1 : l'API et l'interface de l'équipe
-    OPSSENTINEL_DB=data/demo.db uv run uvicorn opssentinel.api.app:app --port 8000
+    # une seule fois : jetons de service et mot de passe administrateur dans .env
+    uv run opssentinel-admin init
+    # terminal 1 : l'API et l'interface (lit .env)
+    uv run opssentinel-api
     # terminal 2 : la démo (LLM Groq si GROQ_API_KEY est dans .env, sinon LLM de secours)
     uv run python scripts/demo_cerveaux.py
     uv run python scripts/demo_cerveaux.py --llm scripted      # sans réseau
@@ -77,7 +79,10 @@ def main() -> int:
     api = OpsApi(args.api)
     if not api.health():
         print(f"\n\033[33m!! API injoignable sur {args.api} : lance-la dans un autre terminal :\033[0m")
-        print("   OPSSENTINEL_DB=data/demo.db uv run uvicorn opssentinel.api.app:app --port 8000")
+        print("   uv run opssentinel-api")
+        return 1
+    if not os.environ.get("OPSSENTINEL_AGENT_TOKEN"):
+        print("\n\033[33m!! OPSSENTINEL_AGENT_TOKEN absent de .env : lance d'abord  uv run opssentinel-admin init\033[0m")
         return 1
 
     title("2. Sentinel : détection + regroupement + causes probables (BF-02, BF-03)")
@@ -139,8 +144,8 @@ def main() -> int:
             print(f"   statut : {state['status']} {state.get('reason', '')}")
 
     title("6. Validation humaine (BF-09) dans l'interface de l'équipe")
-    print(f"   Ouvre {args.api}/ui : onglets Incidents, Alerts, Diagnoses (preuves cliquables), Proposals")
-    print("   Proposals -> Approve -> Execute (dry-run : la commande est affichée, rien n'est exécuté)")
+    print(f"   Ouvre {args.api} et connecte-toi : Overview, Incidents, Risk alerts, Diagnoses (preuves dépliables)")
+    print("   Actions -> Approve -> Execute (simulation : la commande est affichée, rien n'est exécuté)")
     print(f"   Rapport d'incident (BF-11) : {args.api}/incidents/<id>/report")
     return 0
 
